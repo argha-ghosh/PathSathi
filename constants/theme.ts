@@ -1,0 +1,122 @@
+// constants/theme.ts
+// PathSathi shared design system — matches Argha's Tutor Module exactly.
+
+export const Colors = {
+  primary: '#4F46E5',
+  primaryLight: '#818CF8',
+  primaryDark: '#3730A3',
+  primarySurface: '#EEF2FF',
+
+  background: '#F8F9FA',
+  surface: '#FFFFFF',
+  border: '#E2E8F0',
+  borderFocus: '#4F46E5',
+  divider: '#F1F5F9',
+
+  textPrimary: '#0F172A',
+  textSecondary: '#475569',
+  textTertiary: '#94A3B8',
+  textInverse: '#FFFFFF',
+  textLink: '#4F46E5',
+
+  pending: '#D97706',
+  pendingSurface: '#FFFBEB',
+  pendingBorder: '#FCD34D',
+
+  accepted: '#059669',
+  acceptedSurface: '#ECFDF5',
+  acceptedBorder: '#6EE7B7',
+
+  verified: '#059669',
+  verifiedSurface: '#ECFDF5',
+  verifiedBorder: '#6EE7B7',
+
+  rejected: '#DC2626',
+  rejectedSurface: '#FEF2F2',
+  rejectedBorder: '#FCA5A5',
+
+  withdrawn: '#64748B',
+  withdrawnSurface: '#F8FAFC',
+  withdrawnBorder: '#CBD5E1',
+
+  error: '#DC2626',
+  errorSurface: '#FEF2F2',
+  success: '#059669',
+  successSurface: '#ECFDF5',
+  warning: '#D97706',
+  warningSurface: '#FFFBEB',
+
+  skeleton: '#E2E8F0',
+  skeletonHighlight: '#F1F5F9',
+  overlay: 'rgba(0,0,0,0.45)',
+  modalBackdrop: 'rgba(15,23,42,0.5)',
+} as const;
+
+export const Spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  base: 16,
+  lg: 20,
+  xl: 24,
+  '2xl': 32,
+  '3xl': 40,
+  '4xl': 48,
+  '5xl': 64,
+} as const;
+
+export const Radius = {
+  sm: 4,
+  md: 8,
+  lg: 12,
+  xl: 16,
+  '2xl': 24,
+  full: 9999,
+} as const;
+
+export const Typography = {
+  xs: 11,
+  sm: 12,
+  base: 14,
+  md: 15,
+  lg: 16,
+  xl: 18,
+  '2xl': 20,
+  '3xl': 24,
+  '4xl': 28,
+
+  lineHeightTight: 1.25,
+  lineHeightNormal: 1.5,
+  lineHeightRelaxed: 1.75,
+
+  regular: '400' as const,
+  medium: '500' as const,
+  semiBold: '600' as const,
+  bold: '700' as const,
+} as const;
+
+export const Shadow = {
+  sm: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 2,
+    elevation: 1,
+  },
+  md: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  lg: {
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 6,
+  },
+} as const;
+
+export const TouchTarget = 44;
