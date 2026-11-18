@@ -1,8 +1,8 @@
 // services/studentApi.ts — Student Module API service (mock with realistic delays)
-import type { TutorProfile, TuitionPost, Application, TutorFilters, ApplicationStatus, Review } from '../types';
-import { TUTORS_STORE } from '../mocks/tutors';
-import { STUDENT_POSTS_STORE, APPLICATIONS_STORE } from '../mocks/studentPosts';
 import { REVIEWS_STORE } from '../mocks/reviews';
+import { APPLICATIONS_STORE, STUDENT_POSTS_STORE } from '../mocks/studentPosts';
+import { TUTORS_STORE } from '../mocks/tutors';
+import type { Application, ApplicationStatus, Review, TuitionPost, TutorFilters, TutorProfile } from '../types';
 
 export class ApiError extends Error {
   constructor(message: string, public readonly code: number = 500) {
@@ -67,6 +67,14 @@ export async function createTuitionPost(
   };
   STUDENT_POSTS_STORE.push(newPost);
   return { ...newPost };
+}
+
+// ── DELETE /tuition-posts/:id ────────────────────────────────────
+export async function deletePost(postId: string): Promise<void> {
+  await delay();
+  const index = STUDENT_POSTS_STORE.findIndex((p) => p.id === postId);
+  if (index === -1) throw new ApiError('Post not found.', 404);
+  STUDENT_POSTS_STORE.splice(index, 1);
 }
 
 // ── GET /student/tuition-posts ───────────────────────────────────

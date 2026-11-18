@@ -1,18 +1,18 @@
 // app/(student)/create-post.tsx — Create Tuition Post
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
-  Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View,
+    ActivityIndicator, Alert, KeyboardAvoidingView, Platform,
+    Pressable, ScrollView, StyleSheet, Text, TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { FormField } from '../../components/FormField';
 import { SelectField } from '../../components/SelectField';
-import { useAuth } from '../../context/AuthContext';
-import { createTuitionPost } from '../../services/studentApi';
 import { Colors, Radius, Spacing, TouchTarget, Typography } from '../../constants/theme';
-import { SUBJECTS, CLASS_LEVELS, TEACHING_METHODS, TUTOR_GENDERS, PREFERRED_TIMES, DIVISIONS, DISTRICTS, AREAS } from '../../mocks/options';
+import { useAuth } from '../../context/AuthContext';
+import { AREAS, CLASS_LEVELS, DISTRICTS, DIVISIONS, PREFERRED_TIMES, SUBJECTS, TEACHING_METHODS, TUTOR_GENDERS } from '../../mocks/options';
+import { createTuitionPost } from '../../services/studentApi';
 import type { TuitionPost } from '../../types';
 
 interface FormData {
@@ -54,6 +54,7 @@ export default function CreatePostScreen() {
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [submitting, setSubmitting] = useState(false);
   const [submitAttempted, setSubmitAttempted] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
 
   function update(field: keyof FormData, value: string) {
     setForm((p) => ({ ...p, [field]: value }));
@@ -100,8 +101,15 @@ export default function CreatePostScreen() {
     setSubmitAttempted(true);
     const e = validate();
     setErrors(e);
-    if (Object.keys(e).length > 0) return;
-    if (!user) return;
+    if (Object.keys(e).length > 0) {
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+      return;
+    }
+
+    if (!user) {
+      Alert.alert('Not Logged In', 'Please log in again to create a post.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -131,7 +139,8 @@ export default function CreatePostScreen() {
         [{ text: 'View My Posts', onPress: () => router.replace('/(student)/my-posts') }],
       );
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to create post.');
+      const message = err instanceof Error ? err.message : 'Failed to create post. Please try again.';
+      Alert.alert('Error', message);
     } finally {
       setSubmitting(false);
     }
@@ -149,7 +158,7 @@ export default function CreatePostScreen() {
       </View>
 
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
-        <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <ScrollView ref={scrollRef} contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
 
           <SectionHeader title="Basic Information" icon="information-circle-outline" />
 

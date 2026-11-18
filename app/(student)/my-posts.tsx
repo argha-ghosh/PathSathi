@@ -1,21 +1,21 @@
 // app/(student)/my-posts.tsx — My Tuition Posts with Status Management
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Alert, FlatList, RefreshControl, StyleSheet, Text,
-  TouchableOpacity, View,
+    Alert, FlatList, RefreshControl, StyleSheet, Text,
+    TouchableOpacity, View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { LoadingState } from '../../components/LoadingState';
-import { ErrorState } from '../../components/ErrorState';
 import { EmptyState } from '../../components/EmptyState';
+import { ErrorState } from '../../components/ErrorState';
+import { LoadingState } from '../../components/LoadingState';
 import { StatusBadge } from '../../components/StatusBadge';
-import { useAuth } from '../../context/AuthContext';
-import { getMyPosts, updatePostStatus } from '../../services/studentApi';
 import { Colors, Radius, Shadow, Spacing, Typography } from '../../constants/theme';
-import { formatSalaryRange, formatDate } from '../../utils/format';
+import { useAuth } from '../../context/AuthContext';
+import { deletePost, getMyPosts } from '../../services/studentApi';
 import type { TuitionPost } from '../../types';
+import { formatDate, formatSalaryRange } from '../../utils/format';
 
 type TabFilter = 'all' | 'open' | 'closed';
 
@@ -64,35 +64,32 @@ export default function MyPostsScreen() {
     return true;
   });
 
-  function handleChangeStatus(post: TuitionPost) {
-    const isOpen = post.status === 'open';
+  function handleDeletePost(post: TuitionPost) {
     Alert.alert(
-      isOpen ? 'Close Post' : 'Reopen Post',
-      isOpen
-        ? 'Closing this post will stop new applications. You can reopen it later.'
-        : 'Reopening this post will allow tutors to apply again.',
+      'Delete Post',
+      `Delete "${post.title}"? This cannot be undone.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
-          text: isOpen ? 'Close Post' : 'Reopen',
-          style: isOpen ? 'destructive' : 'default',
-          onPress: async () => {
-            setStatusUpdating(post.id);
-            try {
-              const newStatus = isOpen ? 'closed' : 'open';
-              await updatePostStatus(post.id, newStatus);
-              setPosts((prev) =>
-                prev.map((p) => p.id === post.id ? { ...p, status: newStatus } : p),
-              );
-            } catch (e) {
-              Alert.alert('Error', e instanceof Error ? e.message : 'Failed to update post.');
-            } finally {
-              setStatusUpdating(null);
-            }
-          },
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => confirmDelete(post.id),
         },
       ],
+      { cancelable: true },
     );
+  }
+
+  async function confirmDelete(postId: string) {
+    setStatusUpdating(postId);
+    try {
+      await deletePost(postId);
+      setPosts((prev) => prev.filter((p) => p.id !== postId));
+    } catch (e) {
+      Alert.alert('Error', e instanceof Error ? e.message : 'Failed to delete post.');
+    } finally {
+      setStatusUpdating(null);
+    }
   }
 
   return (
@@ -151,7 +148,7 @@ export default function MyPostsScreen() {
               <PostCard
                 post={item}
                 onViewApplicants={() => router.push(`/(student)/applicants/${item.id}`)}
-                onChangeStatus={() => handleChangeStatus(item)}
+                onDelete={() => handleDeletePost(item)}
                 statusUpdating={statusUpdating === item.id}
               />
             )}
@@ -184,15 +181,13 @@ export default function MyPostsScreen() {
 }
 
 function PostCard({
-  post, onViewApplicants, onChangeStatus, statusUpdating,
+  post, onViewApplicants, onDelete, statusUpdating,
 }: {
   post: TuitionPost;
   onViewApplicants: () => void;
-  onChangeStatus: () => void;
+  onDelete: () => void;
   statusUpdating: boolean;
 }) {
-  const isOpen = post.status === 'open';
-
   return (
     <View style={pcStyles.card}>
       <View style={pcStyles.topRow}>
@@ -220,20 +215,16 @@ function PostCard({
         </View>
 
         <View style={pcStyles.actions}>
-          {/* Close / Reopen button */}
+          {/* Delete button */}
           <TouchableOpacity
-            style={[pcStyles.statusBtn, !isOpen && pcStyles.statusBtnOpen]}
-            onPress={onChangeStatus}
+            style={pcStyles.deleteBtn}
+            onPress={onDelete}
             disabled={statusUpdating}
             activeOpacity={0.8}
           >
-            <Ionicons
-              name={isOpen ? 'lock-closed-outline' : 'lock-open-outline'}
-              size={13}
-              color={isOpen ? Colors.rejected : Colors.accepted}
-            />
-            <Text style={[pcStyles.statusBtnText, !isOpen && pcStyles.statusBtnTextOpen]}>
-              {statusUpdating ? '...' : isOpen ? 'Close' : 'Reopen'}
+            <Ionicons name="trash-outline" size={13} color={Colors.rejected} />
+            <Text style={pcStyles.deleteBtnText}>
+              {statusUpdating ? '...' : 'Delete'}
             </Text>
           </TouchableOpacity>
 
@@ -292,10 +283,8 @@ const pcStyles = StyleSheet.create({
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   date: { fontSize: Typography.xs, color: Colors.textTertiary },
   actions: { flexDirection: 'row', gap: Spacing.xs },
-  statusBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: Radius.lg, borderWidth: 1.5, borderColor: Colors.rejectedBorder, backgroundColor: Colors.rejectedSurface },
-  statusBtnOpen: { borderColor: Colors.acceptedBorder, backgroundColor: Colors.acceptedSurface },
-  statusBtnText: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.rejected },
-  statusBtnTextOpen: { color: Colors.accepted },
+  deleteBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 6, borderRadius: Radius.lg, borderWidth: 1.5, borderColor: Colors.rejectedBorder, backgroundColor: Colors.rejectedSurface },
+  deleteBtnText: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.rejected },
   applicantsBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: Colors.primary, paddingHorizontal: 12, paddingVertical: 7, borderRadius: Radius.lg },
   applicantsBtnText: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.textInverse },
   countBadge: { width: 18, height: 18, borderRadius: 9, backgroundColor: Colors.textInverse, alignItems: 'center', justifyContent: 'center' },

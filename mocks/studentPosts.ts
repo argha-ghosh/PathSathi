@@ -1,12 +1,17 @@
 // mocks/studentPosts.ts — Student's tuition posts + applicants
-import type { TuitionPost, Application } from '../types';
+import type { Application, TuitionPost } from '../types';
+import { getCurrentStudentId } from './authStore';
 import { TUTORS_STORE } from './tutors';
+
+function currentId(): string {
+  return getCurrentStudentId() ?? 'student-001';
+}
 
 export const STUDENT_POSTS_STORE: TuitionPost[] = [
   {
     id: 'spost-01',
-    studentId: 'student-001',
-    studentName: 'Rahim Uddin',
+    get studentId() { return currentId(); },
+    studentName: 'Samiul',
     title: 'Need Math Tutor for Class 9',
     subject: 'Math',
     classLevel: 'Class 9',
@@ -27,8 +32,8 @@ export const STUDENT_POSTS_STORE: TuitionPost[] = [
   },
   {
     id: 'spost-02',
-    studentId: 'student-001',
-    studentName: 'Rahim Uddin',
+    get studentId() { return currentId(); },
+    studentName: 'Samiul',
     title: 'English Tutor for SSC Preparation',
     subject: 'English',
     classLevel: 'SSC',
