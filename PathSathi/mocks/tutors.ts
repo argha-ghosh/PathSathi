@@ -1,17 +1,14 @@
-// mocks/tutors.ts
-// Mock tutor profiles visible to students.
-
 import type { TutorProfilePublic } from '../types/student';
 
 export const TUTORS_STORE: TutorProfilePublic[] = [
   {
     id: 'tutor-001',
-    name: 'Arif Hassan',
+    name: 'Argha Ghosh',
     university: 'American International University-Bangladesh (AIUB)',
     department: 'Computer Science and Engineering',
     year: '3rd Year',
     subjects: ['Math', 'Physics', 'ICT'],
-    classLevels: ['Class 8', 'Class 9', 'Class 10', 'SSC'],
+    classLevels: ['Class 8', 'Class 9', 'Class 10', 'SSC', 'HSC'],
     areas: ['Mirpur', 'Dhanmondi', 'Mohammadpur'],
     expectedSalary: 5000,
     experience: 'Two years of tutoring experience with 8 students.',

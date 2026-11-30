@@ -1,8 +1,5 @@
-// components/student/FormField.tsx
-// Reusable form input field for student screens.
-
 import React from 'react';
-import { View, Text, TextInput, StyleSheet, type KeyboardTypeOptions } from 'react-native';
+import { StyleSheet, Text, TextInput, View, type KeyboardTypeOptions } from 'react-native';
 import { Colors, Radius, Spacing, TouchTarget, Typography } from '../../constants/theme';
 
 interface FormFieldProps {

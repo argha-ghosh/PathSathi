@@ -1,11 +1,6 @@
-// mocks/applications.ts
-// Seed applications in 4 different statuses for demo purposes.
-// The in-memory store is mutated by applyToPost and withdrawApplication.
-
 import type { Application } from '../types/tutor';
 import { POSTS_STORE } from './tuitionPosts';
 
-// Helper to find a post by id (safe – throws at dev time if mock data drifts)
 function findPost(id: string) {
   const post = POSTS_STORE.find((p) => p.id === id);
   if (!post) throw new Error(`Mock setup error: post ${id} not found`);

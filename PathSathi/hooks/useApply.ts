@@ -1,9 +1,6 @@
-// hooks/useApply.ts
-// Handles apply + duplicate-check logic for the detail screen.
-
-import { useState, useCallback, useRef } from 'react';
-import type { Application } from '../types/tutor';
+import { useCallback, useRef, useState } from 'react';
 import { applyToPost, getMyApplications } from '../services/tutorApi';
+import type { Application } from '../types/tutor';
 
 interface UseApplyReturn {
   existingApplication: Application | null;
@@ -13,11 +10,6 @@ interface UseApplyReturn {
   setExistingApplication: (app: Application | null) => void;
 }
 
-/**
- * Manages the apply-to-post action and existing-application state.
- * The caller should pass in any pre-fetched existing application,
- * or call checkExisting() after loading the post.
- */
 export function useApply(): UseApplyReturn {
   const [existingApplication, setExistingApplication] = useState<Application | null>(null);
   const [applying, setApplying] = useState(false);
@@ -25,7 +17,6 @@ export function useApply(): UseApplyReturn {
 
   const mountedRef = useRef(true);
 
-  /** Attempts to apply; returns true on success, false on failure. */
   const apply = useCallback(
     async (postId: string, message: string): Promise<boolean> => {
       setApplying(true);
@@ -53,10 +44,6 @@ export function useApply(): UseApplyReturn {
   return { existingApplication, applying, applyError, apply, setExistingApplication };
 }
 
-/**
- * Utility: checks whether the tutor already has a non-withdrawn application for a post.
- * Call this once after loading the post detail.
- */
 export async function findExistingApplication(
   postId: string,
 ): Promise<Application | null> {

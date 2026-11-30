@@ -1,7 +1,3 @@
-// mocks/tuitionPosts.ts
-// 14 realistic tuition posts. 2 are closed, the rest open.
-// This is the in-memory store; tutorApi.ts reads and writes to POSTS_STORE.
-
 import type { TuitionPost } from '../types/tutor';
 
 // Mutable in-memory store so service layer can modify (e.g. close a post)

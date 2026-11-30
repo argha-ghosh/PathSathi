@@ -1,9 +1,6 @@
-// hooks/useMyApplications.ts
-// Fetches the current tutor's applications and handles withdraw.
-
-import { useState, useEffect, useCallback, useRef } from 'react';
-import type { Application, ApplicationStatus } from '../types/tutor';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getMyApplications, withdrawApplication } from '../services/tutorApi';
+import type { Application, ApplicationStatus } from '../types/tutor';
 
 interface UseMyApplicationsReturn {
   data: Application[];

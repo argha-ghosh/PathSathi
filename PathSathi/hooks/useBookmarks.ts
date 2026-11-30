@@ -1,11 +1,5 @@
-// hooks/useBookmarks.ts
-// Global bookmark store with cross-screen sync.
-// All hook instances share the same Set and listener list,
-// so toggling on one screen immediately updates all others.
-
 import { useCallback, useEffect, useState } from 'react';
 
-// ── Shared state ─────────────────────────────────────────────────
 const STORE = new Set<string>();
 const listeners = new Set<() => void>();
 
@@ -13,11 +7,9 @@ function notify() {
   listeners.forEach((fn) => fn());
 }
 
-// ── Hook ─────────────────────────────────────────────────────────
 export function useBookmarks() {
   const [, forceUpdate] = useState(0);
 
-  // Subscribe to global changes on mount, unsubscribe on unmount
   useEffect(() => {
     const handler = () => forceUpdate((n) => n + 1);
     listeners.add(handler);

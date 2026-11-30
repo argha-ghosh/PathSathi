@@ -67,9 +67,6 @@ export default function TutorTabLayout() {
         },
       }}
     >
-      {/* Map over the TABS array to render a Tabs.Screen for each tab.
-          This is the same .map() pattern taught in Week 1 (skills list)
-          and Week 2 (student list). */}
       {TABS.map((tab) => (
         <Tabs.Screen
           key={tab.name}

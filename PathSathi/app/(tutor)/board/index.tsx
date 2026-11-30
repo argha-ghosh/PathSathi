@@ -1,103 +1,55 @@
-// app/(tutor)/board/index.tsx
-// Screen 1 — Tuition Board
-//
-// This is the main listing screen for the Board tab.
-// It shows all open tuition posts and lets tutors search and filter them.
-//
-// Key patterns used (from lab manuals):
-//   - FlatList for the post list (Week 2)
-//   - Controlled TextInput for search, stored in a state variable (Week 2)
-//   - useState for UI-only state: modal visibility and pull-to-refresh (Week 2)
-//   - Derived filtering (Week 2 — 'filtered' array computed from state)
-//   - router.push() to navigate to the detail screen (Week 3)
-//
-// All data fetching and filter state lives in the useTuitionPosts() hook.
-// This screen only manages UI state (whether the filter sheet is open, etc.)
-
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import {
-    FlatList,
-    RefreshControl,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TextInput,
-    TouchableOpacity,
-    View,
+  FlatList,
+  RefreshControl,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-
-// Custom hook that owns all tuition-post data, filtering, and fetch logic
-import { useTuitionPosts } from '../../../hooks/useTuitionPosts';
-
-// Reusable tutor components
 import { EmptyState } from '../../../components/tutor/EmptyState';
 import { ErrorState } from '../../../components/tutor/ErrorState';
 import { FilterChips } from '../../../components/tutor/FilterChips';
 import { FilterSheet } from '../../../components/tutor/FilterSheet';
 import { LoadingState } from '../../../components/tutor/LoadingState';
 import { PostCard } from '../../../components/tutor/PostCard';
+import { useTuitionPosts } from '../../../hooks/useTuitionPosts';
 
 import {
-    Colors,
-    Radius,
-    Spacing,
-    TouchTarget,
-    Typography
+  Colors,
+  Radius,
+  Spacing,
+  TouchTarget,
+  Typography
 } from '../../../constants/theme';
 import type { PostFilters, TuitionPost } from '../../../types/tutor';
 
 export default function BoardScreen() {
-  // ---------------------------------------------------------------------------
-  // Data & filter state (all managed inside the hook)
-  // ---------------------------------------------------------------------------
-  // useTuitionPosts() owns the fetched list, loading/error state, and all
-  // filter state. The hook also debounces the search text so we don't refetch
-  // on every keystroke.
   const {
-    data,            // the filtered list of TuitionPost objects to display
-    loading,         // true while the first fetch is in progress
-    error,           // error message string, or null if no error
-    filters,         // current filter values (subject, classLevel, area, salary)
-    searchText,      // the raw (un-debounced) text in the search box
-    setSearch,       // call this when the user types in the search bar
-    setFilter,       // call this to set a single filter key
-    clearFilters,    // call this to reset all filters at once
-    refetch,         // async function to reload the post list
-    hasActiveFilters,// true if any filter besides search is currently set
+    data,            
+    loading,         
+    error,           
+    filters,         
+    searchText,      
+    setSearch,       
+    setFilter,       
+    clearFilters,    
+    refetch,         
+    hasActiveFilters,
   } = useTuitionPosts();
-
-  // ---------------------------------------------------------------------------
-  // Local UI state
-  // ---------------------------------------------------------------------------
-  // These values only affect this screen's UI — they don't need to be in a
-  // shared context. This is the same pattern as Week 2's 'selectedStudent'.
-
-  // Controls whether the bottom-sheet filter panel is visible
   const [filterSheetVisible, setFilterSheetVisible] = useState(false);
-
-  // Controls the RefreshControl spinner during pull-to-refresh
   const [refreshing, setRefreshing] = useState(false);
-
-  // ---------------------------------------------------------------------------
-  // Pull-to-refresh handler
-  // ---------------------------------------------------------------------------
-  // useCallback memoises the function so the RefreshControl reference is stable.
-  // Without useCallback, a new function reference would be created on every
-  // render — not harmful here but a good habit for performance.
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
     await refetch();
     setRefreshing(false);
   }, [refetch]);
 
-  // ---------------------------------------------------------------------------
-  // Filter sheet handlers
-  // ---------------------------------------------------------------------------
-  // The FilterSheet manages its own draft state internally. When the user taps
-  // "Apply Filters", it calls onApply with the final values and we commit them.
   function handleApplyFilters(sheetFilters: Omit<PostFilters, 'search'>) {
     if (sheetFilters.subject !== filters.subject)
       setFilter('subject', sheetFilters.subject);
@@ -111,7 +63,6 @@ export default function BoardScreen() {
       setFilter('maxSalary', sheetFilters.maxSalary);
   }
 
-  // Tapping the × on a chip removes just that filter
   function handleRemoveChip(key: keyof PostFilters) {
     if (key === 'search') {
       setSearch('');
@@ -119,8 +70,6 @@ export default function BoardScreen() {
       setFilter(key, undefined);
     }
   }
-
-  // Count how many non-search filters are active so we can show a badge
   const filterBadgeCount = [
     filters.subject,
     filters.classLevel,
@@ -129,12 +78,6 @@ export default function BoardScreen() {
     filters.maxSalary,
   ].filter((v) => v !== undefined).length;
 
-  // ---------------------------------------------------------------------------
-  // renderItem for FlatList
-  // ---------------------------------------------------------------------------
-  // This function is called by FlatList for each item in `data`.
-  // We use router.push() with a dynamic path — the same pattern as
-  // ArticleList → ArticleDetail in Week 3.
   function renderPost({ item }: { item: TuitionPost }) {
     return (
       <PostCard
@@ -144,25 +87,13 @@ export default function BoardScreen() {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Render
-  // ---------------------------------------------------------------------------
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <StatusBar barStyle="dark-content" backgroundColor={Colors.background} />
-
-      {/* ── Page header ──
-          A custom title bar (not the Stack header) — same approach as the
-          'Student Directory' title bar built in Week 2. */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Tuition Board</Text>
         <Text style={styles.headerSub}>Find your next student</Text>
       </View>
-
-      {/* ── Search bar + filter button ──
-          The TextInput is a controlled component: its value comes from
-          searchText (state inside the hook) and every keystroke calls setSearch.
-          This is the same pattern as SearchBar in Week 2. */}
       <View style={styles.searchRow}>
         <View style={styles.searchBox}>
           <Ionicons
@@ -182,7 +113,6 @@ export default function BoardScreen() {
             autoCorrect={false}
             accessibilityLabel="Search tuition posts"
           />
-          {/* Show a clear button on Android (iOS uses clearButtonMode) */}
           {searchText.length > 0 ? (
             <TouchableOpacity
               onPress={() => setSearch('')}
@@ -194,8 +124,6 @@ export default function BoardScreen() {
             </TouchableOpacity>
           ) : null}
         </View>
-
-        {/* Filter button — shows a badge when any filter is active */}
         <TouchableOpacity
           style={[
             styles.filterButton,
@@ -211,9 +139,6 @@ export default function BoardScreen() {
             size={20}
             color={filterBadgeCount > 0 ? Colors.primary : Colors.textSecondary}
           />
-          {/* Badge only renders when at least one filter is active —
-              this is conditional rendering with &&, same as Week 1's
-              skills section: {skills && skills.length > 0 && (<View>…</View>)} */}
           {filterBadgeCount > 0 ? (
             <View style={styles.filterBadge}>
               <Text style={styles.filterBadgeText}>{filterBadgeCount}</Text>
@@ -221,10 +146,6 @@ export default function BoardScreen() {
           ) : null}
         </TouchableOpacity>
       </View>
-
-      {/* ── Active filter chips ──
-          Only shown when at least one filter is set.
-          Tapping × on a chip calls handleRemoveChip. */}
       {hasActiveFilters ? (
         <View style={styles.chipsRow}>
           <FilterChips
@@ -234,33 +155,20 @@ export default function BoardScreen() {
           />
         </View>
       ) : null}
-
-      {/* ── Main content area ──
-          Three mutually exclusive states, same pattern as Week 2:
-            1. Loading (first fetch, not a pull-to-refresh): show spinner
-            2. Error: show error screen with retry button
-            3. Data ready: show FlatList */}
       {loading && !refreshing ? (
         <LoadingState message="Loading tuition posts…" />
       ) : error ? (
         <ErrorState message={error} onRetry={refetch} />
       ) : (
-        // FlatList — the right tool for long, scrollable lists (Week 2).
-        // Using FlatList instead of ScrollView+map() gives us virtualisation:
-        // only the rows on screen are rendered, keeping memory usage low.
         <FlatList
           data={data}
           keyExtractor={(item) => item.id}
           renderItem={renderPost}
           contentContainerStyle={[
             styles.listContent,
-            // When the list is empty, we want the EmptyState to fill the screen.
-            // Setting flex: 1 on the content container achieves that.
             data.length === 0 && styles.listContentEmpty,
           ]}
           showsVerticalScrollIndicator={false}
-          // Pull-to-refresh: the RefreshControl spinner shows while refreshing
-          // is true, and calls handleRefresh when the user pulls down.
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -269,9 +177,6 @@ export default function BoardScreen() {
               colors={[Colors.primary]}
             />
           }
-          // ListEmptyComponent renders when `data` is an empty array.
-          // The message changes depending on whether filters are active —
-          // same idea as the Week 2 "No students match" message.
           ListEmptyComponent={
             <EmptyState
               icon="search-outline"
@@ -287,11 +192,6 @@ export default function BoardScreen() {
           }
         />
       )}
-
-      {/* ── Filter Sheet (bottom modal) ──
-          Controlled by filterSheetVisible state. The sheet is always mounted
-          but only visible when filterSheetVisible is true, so its internal
-          animation state is preserved. */}
       <FilterSheet
         visible={filterSheetVisible}
         filters={filters}
@@ -301,16 +201,11 @@ export default function BoardScreen() {
     </SafeAreaView>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: Colors.background,
   },
-  // Dark title bar — the same style pattern as Week 2's titleBar
   header: {
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.base,
@@ -330,7 +225,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 2,
   },
-  // Search row: search box + filter button side by side (flexDirection: 'row')
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -342,7 +236,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.divider,
   },
   searchBox: {
-    flex: 1,          // takes all remaining space in the row (Week 2 pattern)
+    flex: 1,          
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.background,

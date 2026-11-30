@@ -1,9 +1,6 @@
-// hooks/useTuitionPost.ts
-// Fetches a single tuition post by id.
-
-import { useState, useEffect, useCallback, useRef } from 'react';
-import type { TuitionPost } from '../types/tutor';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getTuitionPost } from '../services/tutorApi';
+import type { TuitionPost } from '../types/tutor';
 
 interface UseTuitionPostReturn {
   data: TuitionPost | null;
