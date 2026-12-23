@@ -8,7 +8,7 @@ export interface MockUser {
   password: string; // plain text – mock only, never do this in production
   name: string;
   phone?: string;
-  role: 'tutor' | 'student';
+  role: 'tutor' | 'student' | 'admin' | 'moderator';
 }
 
 // Pre-seeded demo accounts
@@ -28,6 +28,22 @@ export const USERS_STORE: MockUser[] = [
     phone: '01712345678',
     role: 'student',
   },
+  // Admin demo account
+  {
+    id: 'admin-001',
+    email: 'admin@pathsathi.com',
+    password: 'admin123',
+    name: 'Platform Admin',
+    role: 'admin',
+  },
+  // Moderator demo account
+  {
+    id: 'mod-001',
+    email: 'mod@pathsathi.com',
+    password: 'mod123',
+    name: 'Fatima Noor',
+    role: 'moderator',
+  },
 ];
 
 let _currentUserId: string | null = null;
@@ -46,7 +62,7 @@ export function findUserByEmail(email: string): MockUser | undefined {
 
 export function findUserByEmailAndRole(
   email: string,
-  role: 'tutor' | 'student',
+  role: 'tutor' | 'student' | 'admin' | 'moderator',
 ): MockUser | undefined {
   return USERS_STORE.find(
     (u) => u.email.toLowerCase() === email.toLowerCase() && u.role === role,

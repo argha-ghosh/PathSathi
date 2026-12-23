@@ -1,21 +1,42 @@
+// context/AuthContext.tsx
+// Unified auth context for both Tutor and Student roles.
+// User session is persisted in AsyncStorage so login survives app restarts.
+
+import React, {
+  createContext,
+  useContext,
+  useState,
+  useCallback,
+  useEffect,
+  useRef,
+} from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { setCurrentUserId } from '../mocks/authStore';
-import type { AuthUser } from '../services/authApi';
-import { login as apiLogin, logout as apiLogout, registerStudent as apiRegisterStudent, registerTutor as apiRegisterTutor } from '../services/authApi';
-import { getMyProfile, updateMyProfile } from '../services/tutorApi';
 import type { TutorProfile } from '../types/tutor';
+import type { AuthUser } from '../services/authApi';
+import {
+  login as apiLogin,
+  registerTutor as apiRegisterTutor,
+  registerStudent as apiRegisterStudent,
+  logout as apiLogout,
+} from '../services/authApi';
+import { setCurrentUserId } from '../mocks/authStore';
+import {
+  getMyProfile,
+  updateMyProfile,
+} from '../services/tutorApi';
 
 const SESSION_KEY = '@pathsathi_user';
 
+// ---------------------------------------------------------------------------
 // Types
+// ---------------------------------------------------------------------------
 
 interface AuthContextValue {
   user: AuthUser | null;
   // true while restoring session OR during login/register
   authLoading: boolean;
 
-  login: (email: string, password: string, role: 'tutor' | 'student') => Promise<void>;
+  login: (email: string, password: string, role: 'tutor' | 'student' | 'admin' | 'moderator') => Promise<void>;
   registerTutor: (name: string, email: string, password: string) => Promise<void>;
   registerStudent: (name: string, email: string, password: string, phone: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -127,7 +148,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = useCallback(async (
     email: string,
     password: string,
-    role: 'tutor' | 'student',
+    role: 'tutor' | 'student' | 'admin' | 'moderator',
   ) => {
     setAuthLoading(true);
     try {

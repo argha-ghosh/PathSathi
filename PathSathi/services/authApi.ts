@@ -18,7 +18,7 @@ export interface AuthUser {
   id: string;
   email: string;
   name: string;
-  role: 'tutor' | 'student';
+  role: 'tutor' | 'student' | 'admin' | 'moderator';
   phone?: string;
 }
 
@@ -33,7 +33,7 @@ export class AuthError extends Error {
 export async function login(
   email: string,
   password: string,
-  role: 'tutor' | 'student',
+  role: 'tutor' | 'student' | 'admin' | 'moderator',
 ): Promise<AuthUser> {
   await delay();
 

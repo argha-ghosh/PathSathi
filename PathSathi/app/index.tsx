@@ -1,7 +1,10 @@
+// app/index.tsx
+// Auth gate – redirects to the appropriate section based on login state and role.
+
 import { Redirect } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
-import { Colors } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
+import { View, ActivityIndicator } from 'react-native';
+import { Colors } from '../constants/theme';
 
 export default function Index() {
   const { user, authLoading } = useAuth();
@@ -16,6 +19,14 @@ export default function Index() {
 
   if (!user) {
     return <Redirect href="/(auth)/login" />;
+  }
+
+  if (user.role === 'admin') {
+    return <Redirect href={'/(admin)/dashboard' as never} />;
+  }
+
+  if (user.role === 'moderator') {
+    return <Redirect href={'/moderator' as never} />;
   }
 
   if (user.role === 'tutor') {

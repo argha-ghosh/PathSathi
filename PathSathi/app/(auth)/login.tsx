@@ -1,13 +1,34 @@
-import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
+// app/(auth)/login.tsx
+// Unified login screen – role selector (Tutor / Student) + email + password.
+
 import React, { useState } from 'react';
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  StyleSheet,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  ActivityIndicator,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Colors, Radius, Shadow, Spacing, TouchTarget, Typography } from '../../constants/theme';
+import { router } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+
 import { useAuth } from '../../context/AuthContext';
 import { AuthError } from '../../services/authApi';
+import {
+  Colors,
+  Typography,
+  Spacing,
+  Radius,
+  Shadow,
+  TouchTarget,
+} from '../../constants/theme';
 
-type Role = 'tutor' | 'student';
+type Role = 'tutor' | 'student' | 'admin';
 
 export default function LoginScreen() {
   const { login, authLoading } = useAuth();
@@ -23,6 +44,7 @@ export default function LoginScreen() {
   const demoCredentials: Record<Role, string> = {
     tutor: 'arif@example.com / password123',
     student: 'rahim@example.com / password123',
+    admin: 'admin@pathsathi.com / admin123',
   };
 
   function validate(): boolean {
@@ -52,7 +74,9 @@ export default function LoginScreen() {
 
     try {
       await login(email.trim(), password, role);
-      if (role === 'tutor') {
+      if (role === 'admin') {
+        router.replace('/(admin)/dashboard' as never);
+      } else if (role === 'tutor') {
         router.replace('/(tutor)/board' as never);
       } else {
         router.replace('/(student)/home' as never);
@@ -88,7 +112,7 @@ export default function LoginScreen() {
 
           {/* ── Role Selector ── */}
           <View style={styles.roleRow}>
-            {(['student', 'tutor'] as Role[]).map((r) => (
+            {(['student', 'tutor', 'admin'] as Role[]).map((r) => (
               <TouchableOpacity
                 key={r}
                 style={[styles.roleBtn, role === r && styles.roleBtnActive]}
@@ -102,12 +126,18 @@ export default function LoginScreen() {
                 accessibilityLabel={`Sign in as ${r}`}
               >
                 <Ionicons
-                  name={r === 'tutor' ? 'school-outline' : 'person-outline'}
+                  name={
+                    r === 'tutor'
+                      ? 'school-outline'
+                      : r === 'admin'
+                      ? 'shield-outline'
+                      : 'person-outline'
+                  }
                   size={18}
                   color={role === r ? Colors.textInverse : Colors.textSecondary}
                 />
                 <Text style={[styles.roleBtnText, role === r && styles.roleBtnTextActive]}>
-                  {r === 'tutor' ? 'Tutor' : 'Student'}
+                  {r === 'tutor' ? 'Tutor' : r === 'admin' ? 'Admin' : 'Student'}
                 </Text>
               </TouchableOpacity>
             ))}
