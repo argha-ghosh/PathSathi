@@ -1,25 +1,34 @@
 // components/tutor/StatusBadge.tsx
-// Pill badge for ApplicationStatus values.
+// Pill badge for application statuses (pending / accepted / rejected) and
+// document statuses (pending / approved / rejected).
 
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Colors, Radius, Spacing, Typography } from '../../constants/theme';
-import type { ApplicationStatus } from '../../types/tutor';
+import type { ApplicationStatus, DocumentStatus } from '../../types/tutor';
+
+type BadgeStatus = ApplicationStatus | DocumentStatus;
 
 interface StatusBadgeProps {
-  status: ApplicationStatus;
+  status: BadgeStatus;
 }
 
-const LABELS: Record<ApplicationStatus, string> = {
+const LABELS: Record<BadgeStatus, string> = {
   pending:  'Pending',
   accepted: 'Accepted',
+  approved: 'Approved',
   rejected: 'Rejected',
 };
 
 const STATUS_STYLES: Record<
-  ApplicationStatus,
+  BadgeStatus,
   { bg: string; text: string; border: string }
 > = {
+  approved: {
+    bg: Colors.acceptedSurface,
+    text: Colors.accepted,
+    border: Colors.acceptedBorder,
+  },
   pending: {
     bg: Colors.pendingSurface,
     text: Colors.pending,

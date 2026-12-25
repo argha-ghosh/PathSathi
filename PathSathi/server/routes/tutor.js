@@ -26,12 +26,15 @@
 
 'use strict';
 
+const crypto      = require('crypto');
 const { Router } = require('express');
+const multer      = require('multer');
 const requireAuth = require('../middleware/requireAuth');
 const requireRole = require('../middleware/requireRole');
 const validate    = require('../middleware/validate');
 const validateId  = require('../middleware/validateId');
 const pool        = require('../lib/db');
+const storage     = require('../lib/storage');
 const { createError } = require('../lib/errorHandler');
 
 const router = Router();
@@ -779,6 +782,227 @@ router.delete(
   },
 );
 
-// ── Add more routes below (documents, preferences) ───────────────
+// ══════════════════════════════════════════════════════════════════
+// Verification documents (N1)
+// ══════════════════════════════════════════════════════════════════
+
+const DOC_TYPES     = ['nid', 'student_id', 'certificate'];
+const MAX_DOC_BYTES = 5 * 1024 * 1024; // 5 MB
+
+// multer keeps the upload in memory (req.file.buffer) so we can check its
+// bytes before anything is written to disk. Only one file, at most 5 MB.
+const uploadOneDocument = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_DOC_BYTES, files: 1, fields: 5 },
+}).single('file');
+
+// Runs multer and turns its errors into our { error, message } format.
+function parseDocumentUpload(req, res, next) {
+  uploadOneDocument(req, res, (err) => {
+    if (!err) return next();
+
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return next(createError(413, 'FILE_TOO_LARGE', 'File must be 5 MB or smaller.'));
+      }
+      if (err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE') {
+        return next(createError(400, 'VALIDATION_ERROR',
+          'Send exactly one file in the "file" field.'));
+      }
+      return next(createError(400, 'VALIDATION_ERROR', `Upload failed: ${err.message}`));
+    }
+    // e.g. a broken multipart body
+    return next(createError(400, 'VALIDATION_ERROR', 'Could not read the uploaded file.'));
+  });
+}
+
+/**
+ * Work out the real file type from its first bytes ("magic numbers").
+ * The file name and the MIME type sent by the phone can be faked; the
+ * bytes inside the file cannot be faked as easily.
+ *   JPG → FF D8 FF
+ *   PNG → 89 50 4E 47 0D 0A 1A 0A
+ *   PDF → 25 50 44 46 2D  ("%PDF-")
+ * @returns {'jpg' | 'png' | 'pdf' | null}
+ */
+function detectFileType(buffer) {
+  const starts = (bytes) =>
+    buffer.length >= bytes.length && bytes.every((b, i) => buffer[i] === b);
+
+  if (starts([0xff, 0xd8, 0xff]))                                 return 'jpg';
+  if (starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))   return 'png';
+  if (starts([0x25, 0x50, 0x44, 0x46, 0x2d]))                     return 'pdf';
+  return null;
+}
+
+// Seed documents point at shared sample files; those must never be deleted.
+function isSampleFile(storedPath) {
+  return String(storedPath).replace(/\\/g, '/').startsWith('uploads/samples/');
+}
+
+/**
+ * Map a tutor_documents row to the client shape.
+ * file_path stays on the server; the client only gets a short-lived link
+ * (15 minutes) to GET /api/files/:token.
+ */
+function formatDocument(row) {
+  return {
+    id:            row.id,
+    docType:       row.doc_type,
+    status:        row.status,
+    reviewComment: row.review_comment ?? null,
+    uploadedAt:    row.uploaded_at instanceof Date
+                     ? row.uploaded_at.toISOString()
+                     : row.uploaded_at,
+    fileUrl:       `/api/files/${storage.createSignedLink(row.file_path)}`,
+  };
+}
+
+// ── POST /api/tutors/me/documents ─────────────────────────────────
+// Upload one verification document (multipart/form-data).
+//   file    – JPG, PNG or PDF, at most 5 MB
+//   docType – nid | student_id | certificate
+//
+// Error cases:
+//   400 – bad docType, missing file, or not a real JPG/PNG/PDF
+//   413 – file larger than 5 MB
+//   201 – created; body is the new document (status "pending")
+
+router.post(
+  '/tutors/me/documents',
+  requireAuth,
+  requireRole('tutor'),
+  parseDocumentUpload,
+  async (req, res, next) => {
+    const tutorId = req.user.id;           // never trust the body for identity
+    const docType = req.body?.docType;
+
+    if (!DOC_TYPES.includes(docType)) {
+      return next(createError(400, 'VALIDATION_ERROR',
+        `docType must be one of: ${DOC_TYPES.join(', ')}.`));
+    }
+    if (!req.file || !req.file.buffer || req.file.size === 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Please attach a file in the "file" field.'));
+    }
+
+    const ext = detectFileType(req.file.buffer);
+    if (!ext) {
+      return next(createError(400, 'INVALID_FILE_TYPE', 'Only JPG, PNG and PDF files are allowed.'));
+    }
+
+    // Our own safe name: random UUID + the extension we detected.
+    // The phone's original file name is never used.
+    const safeName = `${crypto.randomUUID()}.${ext}`;
+
+    let storedPath;
+    try {
+      storedPath = await storage.save(req.file.buffer, safeName);
+    } catch (err) {
+      return next(err);
+    }
+
+    try {
+      const { rows } = await pool.query(
+        `INSERT INTO tutor_documents (tutor_id, doc_type, file_path, status)
+         VALUES ($1, $2, $3, 'pending')
+         RETURNING id, doc_type, file_path, status, review_comment, uploaded_at`,
+        [tutorId, docType, storedPath],
+      );
+      return res.status(201).json(formatDocument(rows[0]));
+    } catch (err) {
+      // The row was not saved, so don't leave an orphan file behind.
+      try {
+        await storage.remove(storedPath);
+      } catch (removeErr) {
+        console.error('Could not remove file after failed insert:', removeErr.message);
+      }
+      return next(err);
+    }
+  },
+);
+
+// ── GET /api/tutors/me/documents ──────────────────────────────────
+// My documents only, newest first (uploaded_at DESC, then id).
+
+router.get(
+  '/tutors/me/documents',
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT id, doc_type, file_path, status, review_comment, uploaded_at
+         FROM tutor_documents
+         WHERE tutor_id = $1
+         ORDER BY uploaded_at DESC, id`,
+        [req.user.id],
+      );
+      return res.json(rows.map(formatDocument));
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── DELETE /api/tutors/me/documents/:id ───────────────────────────
+// Delete one of my own documents while it is still pending.
+//
+// The ownership and pending checks are inside the DELETE itself, so a
+// moderator approving the document at the same moment cannot race us.
+// If nothing was deleted, a second query tells us why (404 vs 409).
+//
+// Error cases:
+//   404 – not found, or belongs to another tutor
+//   409 – already reviewed (approved or rejected)
+//   204 – deleted
+
+router.delete(
+  '/tutors/me/documents/:id',
+  validateId,
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    const docId   = req.params.id;
+    const tutorId = req.user.id;
+
+    try {
+      const { rows: deleted } = await pool.query(
+        `DELETE FROM tutor_documents
+         WHERE id = $1
+           AND tutor_id = $2
+           AND status = 'pending'
+         RETURNING file_path`,
+        [docId, tutorId],
+      );
+
+      if (deleted.length === 0) {
+        const { rows: found } = await pool.query(
+          `SELECT status FROM tutor_documents WHERE id = $1 AND tutor_id = $2`,
+          [docId, tutorId],
+        );
+        if (found.length === 0) {
+          return next(createError(404, 'NOT_FOUND', 'Document not found.'));
+        }
+        return next(createError(409, 'CONFLICT',
+          'Only pending documents can be deleted.'));
+      }
+
+      // The row is gone; now remove its file (never a shared sample file).
+      const filePath = deleted[0].file_path;
+      if (!isSampleFile(filePath)) {
+        try {
+          await storage.remove(filePath);
+        } catch (removeErr) {
+          // The document is already deleted; a leftover file is only logged.
+          console.error('Could not remove document file:', removeErr.message);
+        }
+      }
+
+      return res.status(204).send();
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
 
 module.exports = router;

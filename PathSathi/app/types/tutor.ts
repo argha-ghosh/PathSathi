@@ -49,6 +49,33 @@ export interface TutorProfile {
   verification: { status: VerificationStatus; reason?: string };
 }
 
+// ── Verification documents ──────────────────────────────────────────────
+
+export type DocType = 'nid' | 'student_id' | 'certificate';
+
+// Set by a moderator; the tutor can only delete while 'pending'.
+export type DocumentStatus = 'pending' | 'approved' | 'rejected';
+
+// One row from GET /api/tutors/me/documents.
+export interface TutorDocument {
+  id: string;
+  docType: DocType;
+  status: DocumentStatus;
+  reviewComment: string | null;
+  uploadedAt: string;
+  // Relative link "/api/files/<token>", valid for about 15 minutes.
+  fileUrl: string;
+}
+
+// A file picked on the phone, before it is uploaded.
+export interface PickedFile {
+  uri: string;
+  name: string;
+  mimeType: 'image/jpeg' | 'image/png' | 'application/pdf';
+  size: number | null; // bytes; null if the picker did not report it
+  kind: 'image' | 'pdf';
+}
+
 // One row from GET /api/categories.
 export interface Category {
   id: string;
