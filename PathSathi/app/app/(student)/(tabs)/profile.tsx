@@ -34,7 +34,7 @@ export default function StudentProfileScreen() {
   useFocusEffect(
     React.useCallback(() => {
       if (user) {
-        getMyPosts(user.id).then((posts) => setPostCount(posts.length)).catch(() => setPostCount(0));
+        getMyPosts().then((posts) => setPostCount(posts.length)).catch(() => setPostCount(0));
       }
     }, [user]),
   );

@@ -1,11 +1,17 @@
 // app/(student)/home.tsx
-// Browse tutors screen – clean white design matching the reference image.
+// Find Tutors — approved tutors from GET /api/tutors with search and filters.
+// Subjects and class levels come from useCategories (admin-managed), so no
+// mock option lists are used anywhere on this screen.
+// Tutors have no photo and no teaching method in the database, so neither
+// is shown; the Verified badge comes from tutor_profiles.is_verified via the
+// API's verification.status.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   TextInput,
@@ -16,43 +22,45 @@ import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '../../../context/AuthContext';
-import { getTutors } from '../../../services/studentApi';
-import { useBookmarks } from '../../../hooks/useBookmarks';
-import type { TutorProfilePublic, TutorFilters } from '../../../types/student';
+import { useTutors } from '../../../hooks/useTutors';
+import { useSavedTutors } from '../../../hooks/useSavedTutors';
+import { useCategories } from '../../../hooks/useCategories';
+import type { TutorFilters, TutorProfilePublic } from '../../../types/student';
 import {
   Colors, Radius, Shadow, Spacing, TouchTarget, Typography,
 } from '../../../constants/theme';
-import { getInitials } from '../../../utils/format';
+import { formatSalary, getInitials } from '../../../utils/format';
 
 export default function StudentHomeScreen() {
   const { user, logout } = useAuth();
-  const { isBookmarked, toggleBookmark } = useBookmarks();
+  const { status, tutors, total, error, fetch } = useTutors();
+  const saved = useSavedTutors();
+  const { subjects, classLevels, loading: categoriesLoading, error: categoriesError, retry: retryCategories } = useCategories();
 
-  const [tutors, setTutors] = useState<TutorProfilePublic[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [subject, setSubject] = useState<string | undefined>(undefined);
+  const [classLevel, setClassLevel] = useState<string | undefined>(undefined);
+  const [refreshing, setRefreshing] = useState(false);
 
-  const fetchTutors = useCallback(async (filters: TutorFilters) => {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getTutors(filters);
-      setTutors(data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load tutors.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const filters = useMemo<TutorFilters>(
+    () => ({ search, subject, classLevel }),
+    [search, subject, classLevel],
+  );
 
+  // Debounced fetch: typing in search does not spam the API.
   useEffect(() => {
-    void fetchTutors({ search: '' });
-  }, [fetchTutors]);
+    const timer = setTimeout(() => { void fetch(filters); }, 350);
+    return () => clearTimeout(timer);
+  }, [filters, fetch]);
 
-  function handleSearch(text: string) {
-    setSearch(text);
-    void fetchTutors({ search: text });
+  async function handleRefresh() {
+    setRefreshing(true);
+    await fetch(filters);
+    setRefreshing(false);
+  }
+
+  function clearSearch() {
+    setSearch('');
   }
 
   return (
@@ -67,6 +75,7 @@ export default function StudentHomeScreen() {
           style={styles.logoutBtn}
           onPress={async () => { await logout(); router.replace('/(auth)/login' as never); }}
           accessibilityLabel="Logout"
+          accessibilityRole="button"
         >
           <Ionicons name="log-out-outline" size={22} color={Colors.textSecondary} />
         </Pressable>
@@ -78,14 +87,20 @@ export default function StudentHomeScreen() {
         <TextInput
           style={styles.searchInput}
           value={search}
-          onChangeText={handleSearch}
+          onChangeText={setSearch}
           placeholder="Search by name, subject, area..."
           placeholderTextColor={Colors.textTertiary}
           autoCapitalize="none"
           returnKeyType="search"
+          accessibilityLabel="Search tutors"
         />
         {search.length > 0 && (
-          <Pressable onPress={() => handleSearch('')} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+          <Pressable
+            onPress={clearSearch}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            accessibilityLabel="Clear search"
+            accessibilityRole="button"
+          >
             <Ionicons name="close-circle" size={18} color={Colors.textTertiary} />
           </Pressable>
         )}
@@ -96,22 +111,57 @@ export default function StudentHomeScreen() {
         style={styles.ctaBanner}
         onPress={() => router.push('/(student)/posts' as never)}
         accessibilityRole="button"
+        accessibilityLabel="Post a tuition requirement"
       >
         <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
         <Text style={styles.ctaText}>Post a tuition requirement</Text>
         <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
       </Pressable>
 
+      {/* ── Filters from server-managed categories ── */}
+      {categoriesError ? (
+        <View style={styles.categoriesErrorRow}>
+          <Text style={styles.categoriesErrorText} numberOfLines={1}>Could not load filters.</Text>
+          <Pressable onPress={retryCategories} accessibilityRole="button" accessibilityLabel="Retry loading filters">
+            <Text style={styles.categoriesRetry}>Retry</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <FilterChips
+            label="Subject"
+            options={subjects}
+            loading={categoriesLoading}
+            value={subject}
+            onSelect={(v) => setSubject(v)}
+            testLabel="Filter by subject"
+          />
+          <FilterChips
+            label="Class"
+            options={classLevels}
+            loading={categoriesLoading}
+            value={classLevel}
+            onSelect={(v) => setClassLevel(v)}
+            testLabel="Filter by class level"
+          />
+        </>
+      )}
+
       {/* ── Content ── */}
-      {loading ? (
+      {status === 'loading' ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={Colors.primary} />
         </View>
-      ) : error ? (
+      ) : status === 'error' ? (
         <View style={styles.center}>
           <Ionicons name="alert-circle-outline" size={40} color={Colors.error} />
           <Text style={styles.errorText}>{error}</Text>
-          <Pressable style={styles.retryBtn} onPress={() => fetchTutors({ search })}>
+          <Pressable
+            style={styles.retryBtn}
+            onPress={() => void fetch(filters)}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading tutors"
+          >
             <Text style={styles.retryText}>Retry</Text>
           </Pressable>
         </View>
@@ -119,7 +169,7 @@ export default function StudentHomeScreen() {
         <View style={styles.center}>
           <Ionicons name="people-outline" size={48} color={Colors.textTertiary} />
           <Text style={styles.emptyText}>No tutors found</Text>
-          <Text style={styles.emptySubText}>Try a different search term</Text>
+          <Text style={styles.emptySubText}>Try a different search or filter</Text>
         </View>
       ) : (
         <FlatList
@@ -128,13 +178,20 @@ export default function StudentHomeScreen() {
           renderItem={({ item }) => (
             <TutorCard
               tutor={item}
-              bookmarked={isBookmarked(item.id)}
-              onBookmark={() => toggleBookmark(item.id)}
+              bookmarked={saved.isSaved(item.id)}
+              bookmarkBusy={saved.mutatingId === item.id}
+              onBookmark={() => void saved.toggle(item.id)}
               onPress={() => router.push(`/(student)/tutor/${item.id}` as never)}
             />
           )}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
+          refreshControl={(
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />
+          )}
+          ListFooterComponent={total > tutors.length ? (
+            <Text style={styles.footerText}>Showing {tutors.length} of {total} tutors</Text>
+          ) : null}
         />
       )}
     </SafeAreaView>
@@ -142,29 +199,81 @@ export default function StudentHomeScreen() {
 }
 
 // ---------------------------------------------------------------------------
-// TutorCard — matches reference image exactly
+// FilterChips — one horizontal option row driven by useCategories
+// ---------------------------------------------------------------------------
+
+function FilterChips({
+  label, options, loading, value, onSelect, testLabel,
+}: {
+  label: string;
+  options: string[];
+  loading: boolean;
+  value: string | undefined;
+  onSelect: (value: string | undefined) => void;
+  testLabel: string;
+}) {
+  return (
+    <View style={filterStyles.wrapper}>
+      <Text style={filterStyles.label}>{label}</Text>
+      {loading ? (
+        <ActivityIndicator size="small" color={Colors.primary} />
+      ) : (
+        <FlatList
+          horizontal
+          data={['All', ...options]}
+          keyExtractor={(item) => item}
+          showsHorizontalScrollIndicator={false}
+          renderItem={({ item }) => {
+            const selected = item === 'All' ? value === undefined : value === item;
+            return (
+              <Pressable
+                style={[filterStyles.chip, selected && filterStyles.chipActive]}
+                onPress={() => onSelect(item === 'All' ? undefined : item)}
+                accessibilityRole="button"
+                accessibilityLabel={`${testLabel}: ${item}`}
+                accessibilityState={{ selected }}
+              >
+                <Text style={[filterStyles.chipText, selected && filterStyles.chipTextActive]}>
+                  {item}
+                </Text>
+              </Pressable>
+            );
+          }}
+        />
+      )}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// TutorCard
 // ---------------------------------------------------------------------------
 
 function TutorCard({
-  tutor, bookmarked, onBookmark, onPress,
+  tutor, bookmarked, bookmarkBusy, onBookmark, onPress,
 }: {
   tutor: TutorProfilePublic;
   bookmarked: boolean;
+  bookmarkBusy: boolean;
   onBookmark: () => void;
   onPress: () => void;
 }) {
+  // University is empty for some approved tutors; fall back to education.
+  const headline = tutor.university || tutor.education || '';
+
   return (
-    <View style={card.wrap}>
-      {/* Row 1: avatar + name block + bookmark */}
+    <Pressable style={card.wrap} onPress={onPress} accessibilityRole="button" accessibilityLabel={`View tutor ${tutor.name}`}>
       <View style={card.topRow}>
         <View style={card.avatar}>
           <Text style={card.avatarText}>{getInitials(tutor.name)}</Text>
         </View>
 
         <View style={{ flex: 1 }}>
-          {/* Name + rating */}
           <View style={card.nameRatingRow}>
             <Text style={card.name}>{tutor.name}</Text>
+            {tutor.verification.status === 'verified' && (
+              <Ionicons name="checkmark-circle" size={15} color={Colors.accepted} />
+            )}
             <View style={card.ratingPill}>
               <Ionicons name="star" size={12} color="#F59E0B" />
               <Text style={card.ratingText}>
@@ -172,26 +281,33 @@ function TutorCard({
               </Text>
             </View>
           </View>
-          <Text style={card.uni} numberOfLines={1}>{tutor.university}</Text>
-          <Text style={card.dept} numberOfLines={1}>
-            {tutor.department} · {tutor.year}
-          </Text>
+          <Text style={card.uni} numberOfLines={1}>{headline}</Text>
+          {(tutor.department || tutor.year) ? (
+            <Text style={card.dept} numberOfLines={1}>
+              {[tutor.department, tutor.year].filter(Boolean).join(' · ')}
+            </Text>
+          ) : null}
         </View>
 
         <Pressable
           onPress={onBookmark}
+          disabled={bookmarkBusy}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel={bookmarked ? 'Remove bookmark' : 'Bookmark tutor'}
+          accessibilityRole="button"
         >
-          <Ionicons
-            name={bookmarked ? 'bookmark' : 'bookmark-outline'}
-            size={20}
-            color={bookmarked ? Colors.primary : Colors.textTertiary}
-          />
+          {bookmarkBusy ? (
+            <ActivityIndicator size="small" color={Colors.primary} />
+          ) : (
+            <Ionicons
+              name={bookmarked ? 'bookmark' : 'bookmark-outline'}
+              size={20}
+              color={bookmarked ? Colors.primary : Colors.textTertiary}
+            />
+          )}
         </Pressable>
       </View>
 
-      {/* Row 2: subject chips */}
       <View style={card.chipsRow}>
         {tutor.subjects.slice(0, 3).map((s) => (
           <View key={s} style={card.chip}>
@@ -203,13 +319,14 @@ function TutorCard({
         )}
       </View>
 
-      {/* Row 3: area · salary · method */}
       <View style={card.metaRow}>
         <MetaItem icon="location-outline" label={tutor.areas.slice(0, 2).join(', ')} />
-        <MetaItem icon="cash-outline" label={`৳ ${tutor.expectedSalary.toLocaleString()} / month`} />
-        <MetaItem icon="desktop-outline" label={tutor.teachingMethod} />
+        <MetaItem icon="cash-outline" label={formatSalary(tutor.expectedSalary)} />
+        {tutor.availability.length > 0 ? (
+          <MetaItem icon="time-outline" label={tutor.availability.join(', ')} />
+        ) : null}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
@@ -238,16 +355,8 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.sm,
     backgroundColor: Colors.background,
   },
-  greeting: {
-    fontSize: Typography['2xl'],
-    fontWeight: Typography.bold,
-    color: Colors.textPrimary,
-  },
-  subtitle: {
-    fontSize: Typography.sm,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
+  greeting: { fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.textPrimary },
+  subtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
   logoutBtn: {
     width: TouchTarget,
     height: TouchTarget,
@@ -296,6 +405,16 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
 
+  categoriesErrorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginHorizontal: Spacing.base,
+    marginBottom: Spacing.xs,
+  },
+  categoriesErrorText: { flex: 1, fontSize: Typography.xs, color: Colors.error },
+  categoriesRetry: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.primary },
+
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md },
   errorText: { fontSize: Typography.base, color: Colors.error, textAlign: 'center' },
   retryBtn: {
@@ -308,6 +427,35 @@ const styles = StyleSheet.create({
   emptyText: { fontSize: Typography.lg, fontWeight: Typography.semiBold, color: Colors.textPrimary },
   emptySubText: { fontSize: Typography.base, color: Colors.textSecondary },
   list: { paddingHorizontal: Spacing.base, paddingTop: Spacing.sm, paddingBottom: Spacing['3xl'] },
+  footerText: {
+    textAlign: 'center',
+    fontSize: Typography.xs,
+    color: Colors.textTertiary,
+    paddingVertical: Spacing.sm,
+  },
+});
+
+const filterStyles = StyleSheet.create({
+  wrapper: { marginTop: Spacing.xs },
+  label: {
+    fontSize: Typography.xs,
+    fontWeight: Typography.semiBold,
+    color: Colors.textTertiary,
+    marginLeft: Spacing.base,
+    marginBottom: 2,
+  },
+  chip: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: Radius.full,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    marginRight: Spacing.xs,
+  },
+  chipActive: { borderColor: Colors.primary, backgroundColor: Colors.primarySurface },
+  chipText: { fontSize: Typography.xs, color: Colors.textSecondary },
+  chipTextActive: { color: Colors.primary, fontWeight: Typography.semiBold },
 });
 
 const card = StyleSheet.create({
@@ -321,11 +469,7 @@ const card = StyleSheet.create({
     ...Shadow.sm,
     gap: Spacing.sm,
   },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.md,
-  },
+  topRow: { flexDirection: 'row', alignItems: 'flex-start', gap: Spacing.md },
   avatar: {
     width: 48,
     height: 48,
@@ -334,75 +478,23 @@ const card = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  avatarText: {
-    fontSize: Typography.base,
-    fontWeight: Typography.bold,
-    color: Colors.primary,
-  },
-  nameRatingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  name: {
-    fontSize: Typography.base,
-    fontWeight: Typography.bold,
-    color: Colors.textPrimary,
-    flex: 1,
-  },
-  ratingPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-  },
-  ratingText: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.semiBold,
-    color: '#92400E',
-  },
-  uni: {
-    fontSize: Typography.xs,
-    color: Colors.textSecondary,
-    marginTop: 2,
-  },
-  dept: {
-    fontSize: Typography.xs,
-    color: Colors.textTertiary,
-    marginTop: 1,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.xs,
-  },
+  avatarText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.primary },
+  nameRatingRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  name: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.textPrimary, flex: 1 },
+  ratingPill: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  ratingText: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: '#92400E' },
+  uni: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
+  dept: { fontSize: Typography.xs, color: Colors.textTertiary, marginTop: 1 },
+  chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
   chip: {
     backgroundColor: Colors.primarySurface,
     borderRadius: Radius.full,
     paddingHorizontal: Spacing.sm,
     paddingVertical: 4,
   },
-  chipText: {
-    fontSize: Typography.xs,
-    color: Colors.primary,
-    fontWeight: Typography.semiBold,
-  },
-  more: {
-    fontSize: Typography.xs,
-    color: Colors.textTertiary,
-    alignSelf: 'center',
-  },
-  metaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-  },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metaText: {
-    fontSize: Typography.xs,
-    color: Colors.textSecondary,
-  },
+  chipText: { fontSize: Typography.xs, color: Colors.primary, fontWeight: Typography.semiBold },
+  more: { fontSize: Typography.xs, color: Colors.textTertiary, alignSelf: 'center' },
+  metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
+  metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  metaText: { fontSize: Typography.xs, color: Colors.textSecondary },
 });

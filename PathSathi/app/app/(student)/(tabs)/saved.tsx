@@ -1,11 +1,15 @@
 // app/(student)/saved.tsx
-// Saved / Bookmarked tutors screen.
+// Saved Tutors — server-backed via GET/POST/DELETE /api/saved-tutors.
+// The old in-memory bookmark store is gone; this list reloads from the API
+// whenever the screen regains focus, and supports pull-to-refresh.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   Pressable,
+  RefreshControl,
   StyleSheet,
   Text,
   View,
@@ -14,49 +18,68 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { getTutors } from '../../../services/studentApi';
-import { useBookmarks } from '../../../hooks/useBookmarks';
+import { useSavedTutors } from '../../../hooks/useSavedTutors';
 import type { TutorProfilePublic } from '../../../types/student';
 import {
-  Colors, Radius, Shadow, Spacing, TouchTarget, Typography,
+  Colors, Radius, Shadow, Spacing, Typography,
 } from '../../../constants/theme';
 import { formatSalary, getInitials } from '../../../utils/format';
 
 export default function SavedTutorsScreen() {
-  const { bookmarkedIds, toggleBookmark, isBookmarked } = useBookmarks();
-  const [allTutors, setAllTutors] = useState<TutorProfilePublic[]>([]);
-  const [loading, setLoading] = useState(true);
+  const {
+    status, tutors, error, mutatingId, refetch, unsave,
+  } = useSavedTutors();
+  const [refreshing, setRefreshing] = useState(false);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const data = await getTutors();
-      setAllTutors(data);
-    } catch {
-      setAllTutors([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  async function handleRefresh() {
+    setRefreshing(true);
+    refetch();
+    // refetch is fire-and-forget; a short delay lets the spinner settle.
+    setTimeout(() => setRefreshing(false), 600);
+  }
 
-  useEffect(() => { void load(); }, [load]);
-
-  const ids = bookmarkedIds();
-  const saved = allTutors.filter((t) => ids.includes(t.id));
+  // Removing a saved tutor is destructive, so ask first.
+  function confirmRemove(tutor: TutorProfilePublic) {
+    Alert.alert(
+      'Remove saved tutor',
+      `Remove ${tutor.name} from your saved tutors?`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: () => { void unsave(tutor.id); },
+        },
+      ],
+    );
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
         <Text style={styles.title}>Saved Tutors</Text>
-        <Text style={styles.count}>{ids.length} saved</Text>
+        <Text style={styles.count}>{tutors.length} saved</Text>
       </View>
 
-      {loading ? (
+      {status === 'loading' ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={Colors.primary} />
         </View>
-      ) : saved.length === 0 ? (
+      ) : status === 'error' ? (
+        <View style={styles.center}>
+          <Ionicons name="alert-circle-outline" size={40} color={Colors.error} />
+          <Text style={styles.errorText}>{error}</Text>
+          <Pressable
+            style={styles.retryBtn}
+            onPress={refetch}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading saved tutors"
+          >
+            <Text style={styles.retryText}>Retry</Text>
+          </Pressable>
+        </View>
+      ) : tutors.length === 0 ? (
         <View style={styles.center}>
           <Ionicons name="bookmark-outline" size={56} color={Colors.textTertiary} />
           <Text style={styles.emptyTitle}>No saved tutors</Text>
@@ -65,24 +88,34 @@ export default function SavedTutorsScreen() {
           </Text>
           <Pressable
             style={styles.browseBtn}
-            onPress={() => router.push('/(student)/home' as never)}
+            onPress={() => router.push('/(student)/(tabs)/home' as never)}
+            accessibilityRole="button"
+            accessibilityLabel="Browse tutors"
           >
             <Text style={styles.browseBtnText}>Browse Tutors</Text>
           </Pressable>
         </View>
       ) : (
         <FlatList
-          data={saved}
+          data={tutors}
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => (
             <SavedCard
               tutor={item}
+              busy={mutatingId === item.id}
               onPress={() => router.push(`/(student)/tutor/${item.id}` as never)}
-              onRemove={() => toggleBookmark(item.id)}
+              onRemove={() => confirmRemove(item)}
             />
           )}
           contentContainerStyle={styles.list}
           showsVerticalScrollIndicator={false}
+          refreshControl={(
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={Colors.primary}
+            />
+          )}
         />
       )}
     </SafeAreaView>
@@ -94,12 +127,15 @@ export default function SavedTutorsScreen() {
 // ---------------------------------------------------------------------------
 
 function SavedCard({
-  tutor, onPress, onRemove,
+  tutor, busy, onPress, onRemove,
 }: {
   tutor: TutorProfilePublic;
+  busy: boolean;
   onPress: () => void;
   onRemove: () => void;
 }) {
+  const headline = tutor.university || tutor.education || '';
+
   return (
     <View style={cardStyles.card}>
       <View style={cardStyles.topRow}>
@@ -113,9 +149,7 @@ function SavedCard({
               <Ionicons name="checkmark-circle" size={15} color={Colors.accepted} />
             )}
           </View>
-          <Text style={cardStyles.uni} numberOfLines={1}>{tutor.university}</Text>
-          <Text style={cardStyles.dept}>{tutor.department} · {tutor.year}</Text>
-          {/* Stars */}
+          <Text style={cardStyles.uni} numberOfLines={1}>{headline}</Text>
           <View style={cardStyles.starsRow}>
             {[1, 2, 3, 4, 5].map((s) => (
               <Ionicons
@@ -133,10 +167,16 @@ function SavedCard({
         {/* Remove bookmark */}
         <Pressable
           onPress={onRemove}
+          disabled={busy}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel="Remove bookmark"
+          accessibilityRole="button"
         >
-          <Ionicons name="bookmark" size={22} color={Colors.primary} />
+          {busy ? (
+            <ActivityIndicator size="small" color={Colors.primary} />
+          ) : (
+            <Ionicons name="bookmark" size={22} color={Colors.primary} />
+          )}
         </Pressable>
       </View>
 
@@ -161,7 +201,12 @@ function SavedCard({
             <Text style={cardStyles.areaText}>{tutor.areas.slice(0, 2).join(', ')}</Text>
           </View>
         </View>
-        <Pressable style={cardStyles.viewBtn} onPress={onPress}>
+        <Pressable
+          style={cardStyles.viewBtn}
+          onPress={onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`View profile of ${tutor.name}`}
+        >
           <Text style={cardStyles.viewBtnText}>View Profile</Text>
           <Ionicons name="chevron-forward" size={14} color={Colors.textInverse} />
         </Pressable>
@@ -193,8 +238,21 @@ const styles = StyleSheet.create({
     gap: Spacing.md,
     paddingHorizontal: Spacing['2xl'],
   },
+  errorText: { fontSize: Typography.base, color: Colors.error, textAlign: 'center' },
+  retryBtn: {
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.sm,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.lg,
+  },
+  retryText: { fontSize: Typography.base, fontWeight: Typography.semiBold, color: Colors.textInverse },
   emptyTitle: { fontSize: Typography.xl, fontWeight: Typography.semiBold, color: Colors.textPrimary },
-  emptySub: { fontSize: Typography.base, color: Colors.textSecondary, textAlign: 'center', lineHeight: Typography.base * 1.6 },
+  emptySub: {
+    fontSize: Typography.base,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: Typography.base * 1.6,
+  },
   browseBtn: {
     marginTop: Spacing.xs,
     paddingHorizontal: Spacing.xl,
@@ -230,7 +288,6 @@ const cardStyles = StyleSheet.create({
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs },
   name: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.textPrimary },
   uni: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 1 },
-  dept: { fontSize: Typography.xs, color: Colors.textTertiary },
   starsRow: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
   ratingText: { fontSize: Typography.xs, color: Colors.textSecondary, fontWeight: Typography.medium },
   chipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
