@@ -26,7 +26,7 @@ import { getInitials } from '../../../utils/format';
 import { useFocusEffect } from 'expo-router';
 
 export default function StudentProfileScreen() {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshUser } = useAuth();
   const [editModalVisible, setEditModalVisible] = useState(false);
   const [postCount, setPostCount] = useState<number | null>(null);
 
@@ -141,6 +141,7 @@ export default function StudentProfileScreen() {
         visible={editModalVisible}
         user={user}
         onClose={() => setEditModalVisible(false)}
+        onSaved={refreshUser}
       />
     </SafeAreaView>
   );
@@ -227,11 +228,12 @@ function QuickActionRow({
 // ---------------------------------------------------------------------------
 
 function EditProfileModal({
-  visible, user, onClose,
+  visible, user, onClose, onSaved,
 }: {
   visible: boolean;
   user: { id: string; name: string; email: string; phone?: string; role: string } | null;
   onClose: () => void;
+  onSaved?: () => void;
 }) {
   const [name, setName] = useState(user?.name ?? '');
   const [phone, setPhone] = useState(user?.phone ?? '');
@@ -259,6 +261,7 @@ function EditProfileModal({
     try {
       await updateProfile(user.id, { name: name.trim(), phone: phone.trim() });
       setSuccess(true);
+      onSaved?.();
       setTimeout(() => { setSuccess(false); onClose(); }, 1000);
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : 'Failed to save.');

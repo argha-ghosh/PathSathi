@@ -140,4 +140,40 @@ router.get('/me', requireAuth, async (req, res, next) => {
   }
 });
 
+// ── PUT /api/auth/profile ─────────────────────────────────────────
+// Update the logged-in user's name and/or phone number.
+// Body: { name, phone? }
+// Returns the updated user (same shape as GET /me).
+
+router.put(
+  '/profile',
+  requireAuth,
+  validate.body(['name']),
+  async (req, res, next) => {
+    const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+    if (name.length < 2) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Name must be at least 2 characters.'));
+    }
+
+    const phone = typeof req.body.phone === 'string' && req.body.phone.trim()
+      ? req.body.phone.trim()
+      : null;
+
+    try {
+      const { rows } = await pool.query(
+        `UPDATE users SET name = $1, phone = $2
+         WHERE id = $3
+         RETURNING id, name, email, phone, role`,
+        [name, phone, req.user.id],
+      );
+      if (rows.length === 0) {
+        return next(createError(404, 'NOT_FOUND', 'User not found.'));
+      }
+      return res.json(rows[0]);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
 module.exports = router;

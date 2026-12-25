@@ -51,6 +51,7 @@ interface AuthContextValue {
   registerTutor: (name: string, email: string, password: string) => Promise<void>;
   registerStudent: (name: string, email: string, password: string, phone: string) => Promise<void>;
   logout: () => Promise<void>;
+  refreshUser: () => Promise<void>;
 
   // Tutor profile (only populated when role === 'tutor')
   profile: TutorProfile | null;
@@ -289,6 +290,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  // ── Refresh user from server ──────────────────────────────────
+  const refreshUser = useCallback(async () => {
+    if (!IS_REAL_API) return;
+    try {
+      const { data } = await apiClient.get('/api/auth/me');
+      const freshUser: AuthUser = {
+        id:    data.id,
+        email: data.email,
+        name:  data.name,
+        role:  data.role,
+        phone: data.phone ?? undefined,
+      };
+      if (mountedRef.current) dispatch({ type: 'SET_USER', user: freshUser });
+    } catch { /* silent — user will see stale name until next login */ }
+  }, []);
+
   // ── Tutor profile actions ─────────────────────────────────────
 
   const saveProfile = useCallback(async (
@@ -323,6 +340,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     registerTutor,
     registerStudent,
     logout,
+    refreshUser,
     profile,
     profileLoading,
     profileError,
