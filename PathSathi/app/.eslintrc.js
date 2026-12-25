@@ -4,5 +4,5 @@
 
 module.exports = {
   extends: 'expo',
-  ignorePatterns: ['dist/*', 'server/*'],
+  ignorePatterns: ['dist/*'],
 };

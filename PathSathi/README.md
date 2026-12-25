@@ -1,7 +1,42 @@
 # PathSathi
 
-Tutor-matching mobile app built with Expo SDK 54 + TypeScript + Expo Router.
-Backend: Node.js + Express + PostgreSQL.
+Tutor-matching mobile app. Expo SDK 54 + TypeScript + Expo Router frontend, Node.js + Express + PostgreSQL backend.
+
+---
+
+## Repository layout
+
+```
+PathSathi/               ← repo root
+├── app/                 ← Expo project (run all expo/npm commands from here)
+│   ├── app/             ← Expo Router screens
+│   │   ├── (auth)/
+│   │   ├── (student)/
+│   │   ├── (tutor)/
+│   │   ├── (admin)/
+│   │   └── moderator/
+│   ├── components/
+│   ├── context/         ← AuthContext
+│   ├── services/        ← api.ts (real) + *Api.ts (mock fallbacks)
+│   ├── mocks/
+│   ├── types/
+│   ├── constants/
+│   ├── hooks/
+│   ├── utils/
+│   ├── assets/
+│   ├── app.json
+│   ├── package.json
+│   └── tsconfig.json
+└── server/              ← Express API (run all node/npm commands from here)
+    ├── lib/             ← db pool, error handler, storage
+    ├── middleware/      ← requireAuth, requireRole, validate, validateId
+    ├── migrations/      ← SQL files (001 = starter; members use 100-499)
+    ├── routes/          ← health, auth, categories, files, student, tutor, moderator, admin
+    ├── scripts/         ← migrate.js, seed.js, createdb.js
+    ├── uploads/         ← private local storage (dev only, not committed)
+    ├── index.js
+    └── package.json
+```
 
 ---
 
@@ -10,7 +45,7 @@ Backend: Node.js + Express + PostgreSQL.
 | Member | GitHub | Responsibility | Migration range |
 |--------|--------|---------------|-----------------|
 | Argha Ghosh | argha-ghosh | Starter + Tutor features | 001–099, 200–299 |
-| Samiul | — | Student features | 100–199 |
+| Samiul | — | Student / Posts features | 100–199 |
 | Shanjidul | — | Moderator features | 300–399 |
 | Safin | — | Admin + Announcements | 400–499 |
 
@@ -21,7 +56,6 @@ Backend: Node.js + Express + PostgreSQL.
 | Tool | Version | Install |
 |------|---------|---------|
 | Node.js | 20 LTS | https://nodejs.org |
-| npm | bundled with Node | — |
 | PostgreSQL | 14+ | https://www.postgresql.org/download/ |
 | Expo Go | latest | App Store / Play Store |
 
@@ -37,10 +71,12 @@ git clone https://github.com/argha-ghosh/PathSathi.git
 cd PathSathi
 git checkout feature/starter
 
-# App dependencies
+# App dependencies (run from app/)
+cd app
 npm install
+cd ..
 
-# Server dependencies
+# Server dependencies (run from server/)
 cd server
 npm install
 cd ..
@@ -62,8 +98,7 @@ DATABASE_URL=postgresql://postgres:YOUR_PASSWORD@localhost:5432/pathsathi
 JWT_SECRET=any_long_random_string
 ```
 
-For Neon, replace the DATABASE_URL with the connection string from the Neon dashboard.
-It will look like:
+For Neon, replace DATABASE_URL with your Neon connection string:
 ```
 DATABASE_URL=postgresql://user:pass@ep-xxx.us-east-1.aws.neon.tech/neondb?sslmode=require
 ```
@@ -77,7 +112,7 @@ cd server
 node scripts/createdb.js
 ```
 
-Neon users: skip this step — the database already exists.
+Neon users: skip this — the database is created for you.
 
 ---
 
@@ -86,7 +121,7 @@ Neon users: skip this step — the database already exists.
 ```bash
 cd server
 npm run db:migrate   # creates all 14 tables
-npm run db:seed      # inserts demo data (safe to run multiple times)
+npm run seed         # inserts demo data (safe to run multiple times)
 ```
 
 ---
@@ -95,37 +130,35 @@ npm run db:seed      # inserts demo data (safe to run multiple times)
 
 ```bash
 cd server
-npm run dev          # starts with --watch for auto-restart
+npm run dev
 ```
 
-The server listens on `http://localhost:3000`.
-Test it: `curl http://localhost:3000/api/health`
+Server listens on `http://localhost:3000`.
+Quick check: open `http://localhost:3000/api/health` in your browser.
 
 ---
 
 ## 6 — Configure the app
 
-Create a `.env` file in the **repo root** (next to `package.json`):
+Create `app/.env`:
 
 ```
 EXPO_PUBLIC_API_URL=http://YOUR_LOCAL_IP:3000
 ```
 
-Replace `YOUR_LOCAL_IP` with your machine's local network IP (not `localhost`),
-because the phone/emulator can't reach `localhost` on your laptop.
+Replace `YOUR_LOCAL_IP` with your machine's LAN IP (not `localhost` — the phone can't reach that).
 
-Find your IP:
-- Windows: `ipconfig` → look for IPv4 Address under your Wi-Fi adapter
-- macOS/Linux: `ifconfig` → look for `inet` under `en0`
+- Windows: `ipconfig` → IPv4 Address under Wi-Fi
+- macOS/Linux: `ifconfig` → `inet` under `en0`
 
-If you leave this blank, the app runs on mock data with no server needed.
+Leave this blank to run on mock data with no server needed.
 
 ---
 
 ## 7 — Start the app
 
 ```bash
-# From the repo root
+cd app
 npm start
 ```
 
@@ -149,51 +182,50 @@ Scan the QR code with Expo Go (Android) or the Camera app (iOS).
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | /api/health | — | Liveness check |
+| GET | /api/health | — | Liveness check + DB ping |
 | POST | /api/auth/register | — | Register student or tutor |
-| POST | /api/auth/login | — | Login (all roles) |
+| POST | /api/auth/login | — | Login all roles (403 if suspended/banned) |
 | GET | /api/auth/me | JWT | Current user |
 | GET | /api/categories | — | All subjects and class levels |
 | GET | /api/files/:token | — | Serve private file by signed token |
-| * | /api/student/* | JWT + student | Samiul's routes |
-| * | /api/tutor/* | JWT + tutor | Argha's routes |
-| * | /api/moderator/* | JWT + moderator | Shanjidul's routes |
+| * | /api/posts/* | JWT + student | Samiul's routes |
+| * | /api/tutors/* | JWT + tutor | Argha's routes |
+| * | /api/moderation/* | JWT + moderator | Shanjidul's routes |
 | * | /api/admin/* | JWT + admin | Safin's routes |
+
+---
+
+## Adding routes (for teammates)
+
+Each feature router file already exists and is mounted. Open your file and add routes:
+
+```js
+// Example in server/routes/student.js  (Samiul)
+const requireAuth  = require('../middleware/requireAuth');
+const requireRole  = require('../middleware/requireRole');
+const validateId   = require('../middleware/validateId');
+const pool         = require('../lib/db');
+
+// Literal paths first
+router.get('/mine', requireAuth, requireRole('student'), async (req, res, next) => {
+  // GET /api/posts/mine
+});
+
+// Param paths after — validateId skips this handler if :id is not a UUID
+router.get('/:id', validateId, requireAuth, async (req, res, next) => {
+  // GET /api/posts/:id
+});
+```
+
+Add your migration files in `server/migrations/` using your number range.
 
 ---
 
 ## Building a preview APK (EAS)
 
 ```bash
+cd app
 npx eas-cli@latest build --platform android --profile preview
 ```
 
-Set `EXPO_PUBLIC_API_URL` in `eas.json` → `build.preview.env` to your deployed server URL before building.
-
----
-
-## Project structure
-
-```
-PathSathi/               ← repo root (also the Expo app)
-├── app/                 ← Expo Router screens
-│   ├── (auth)/          ← login, register
-│   ├── (student)/       ← student tabs + tutor detail
-│   ├── (tutor)/         ← tutor tabs
-│   ├── (admin)/         ← admin tabs
-│   └── moderator/       ← moderator tabs
-├── components/          ← shared UI components
-├── context/             ← AuthContext (login state)
-├── services/            ← API layer (api.ts = real, *Api.ts = mock fallback)
-├── mocks/               ← in-memory mock data stores
-├── types/               ← TypeScript types
-├── constants/           ← theme, colours
-└── server/              ← Express API
-    ├── index.js         ← entry point
-    ├── lib/             ← db pool, error handler, storage
-    ├── middleware/       ← requireAuth, requireRole, validate
-    ├── migrations/       ← SQL migration files
-    ├── routes/          ← health, auth, categories, files, student, tutor, moderator, admin
-    ├── scripts/         ← migrate.js, seed.js, createdb.js
-    └── uploads/         ← private local file storage (dev only)
-```
+Set `EXPO_PUBLIC_API_URL` in `app/eas.json` → `build.preview.env` to your deployed server URL before building.
