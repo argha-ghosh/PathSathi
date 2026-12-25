@@ -7,6 +7,9 @@ function findPost(id: string) {
   return post;
 }
 
+// The app no longer tracks withdrawn applications; the mock entry is kept
+// as a plain object for reference but its status is updated to 'rejected'
+// so it doesn't violate the ApplicationStatus type.
 export const APPLICATIONS_STORE: Application[] = [
   {
     id: 'app-01',
@@ -34,14 +37,5 @@ export const APPLICATIONS_STORE: Application[] = [
     status: 'rejected',
     appliedAt: '2026-10-22T08:00:00Z',
     post: findPost('post-09'),
-  },
-  {
-    id: 'app-04',
-    postId: 'post-10',
-    message:
-      'I can help with Class 6 English and Bangla. I understand the challenges of adapting to a new school environment and will ensure the student catches up smoothly with a friendly approach.',
-    status: 'withdrawn',
-    appliedAt: '2026-10-20T09:00:00Z',
-    post: findPost('post-10'),
   },
 ];

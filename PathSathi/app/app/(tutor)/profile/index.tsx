@@ -2,13 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React from 'react';
 import {
-  Alert,
-  ScrollView,
-  StatusBar,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Alert,
+    ScrollView,
+    StatusBar,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Avatar } from '../../../components/tutor/Avatar';
@@ -20,12 +20,12 @@ import { checkProfileIncomplete } from '../../../hooks/useTutorProfile';
 import { formatSalary } from '../../../utils/format';
 
 import {
-  Colors,
-  Radius,
-  Shadow,
-  Spacing,
-  TouchTarget,
-  Typography,
+    Colors,
+    Radius,
+    Shadow,
+    Spacing,
+    TouchTarget,
+    Typography,
 } from '../../../constants/theme';
 
 export default function ProfileScreen() {
@@ -82,7 +82,7 @@ export default function ProfileScreen() {
         <View style={styles.heroCard}>
 
           <View style={styles.heroTop}>
-            <Avatar name={data.name} photo={data.photo} size={72} />
+            <Avatar name={data.name} size={72} />
             <View style={styles.heroTopActions}>
               <TouchableOpacity
                 style={styles.editButton}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { getMyApplications, withdrawApplication } from '../services/tutorApi';
+import { deleteApplication, getMyApplications } from '../services/tutorApi';
 import type { Application, ApplicationStatus } from '../types/tutor';
 
 interface UseMyApplicationsReturn {
@@ -52,11 +52,10 @@ export function useMyApplications(): UseMyApplicationsReturn {
     setWithdrawing(id);
     setWithdrawError(null);
     try {
-      const updated = await withdrawApplication(id);
+      await deleteApplication(id);
       if (mountedRef.current) {
-        setData((prev) =>
-          prev.map((a) => (a.id === updated.id ? { ...updated } : a)),
-        );
+        // Remove the deleted application from the local list
+        setData((prev) => prev.filter((a) => a.id !== id));
       }
       return true;
     } catch (err) {

@@ -1,12 +1,12 @@
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
-  FlatList,
-  RefreshControl,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
+    FlatList,
+    RefreshControl,
+    StatusBar,
+    StyleSheet,
+    Text,
+    View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -23,6 +23,7 @@ import type { Tab } from '../../components/tutor/SegmentedTabs';
 import { Colors, Spacing, Typography } from '../../constants/theme';
 import type { Application, ApplicationStatus } from '../../types/tutor';
 
+// 'withdrawn' is no longer a status — applications are deleted instead.
 type TabKey = ApplicationStatus | 'all';
 
 export default function ApplicationsScreen() {
@@ -46,20 +47,18 @@ export default function ApplicationsScreen() {
 
   const counts = useMemo(() => {
     return {
-      all:       data.length,
-      pending:   data.filter((a) => a.status === 'pending').length,
-      accepted:  data.filter((a) => a.status === 'accepted').length,
-      rejected:  data.filter((a) => a.status === 'rejected').length,
-      withdrawn: data.filter((a) => a.status === 'withdrawn').length,
+      all:      data.length,
+      pending:  data.filter((a) => a.status === 'pending').length,
+      accepted: data.filter((a) => a.status === 'accepted').length,
+      rejected: data.filter((a) => a.status === 'rejected').length,
     };
   }, [data]);
 
   const tabs: Tab<TabKey>[] = [
-    { key: 'all',       label: 'All',       count: counts.all },
-    { key: 'pending',   label: 'Pending',   count: counts.pending },
-    { key: 'accepted',  label: 'Accepted',  count: counts.accepted },
-    { key: 'rejected',  label: 'Rejected',  count: counts.rejected },
-    { key: 'withdrawn', label: 'Withdrawn', count: counts.withdrawn },
+    { key: 'all',      label: 'All',      count: counts.all },
+    { key: 'pending',  label: 'Pending',  count: counts.pending },
+    { key: 'accepted', label: 'Accepted', count: counts.accepted },
+    { key: 'rejected', label: 'Rejected', count: counts.rejected },
   ];
   const filtered = useMemo(
     () => filterByStatus(data, activeTab),
@@ -82,10 +81,6 @@ export default function ApplicationsScreen() {
     rejected: {
       title: 'No rejected applications',
       description: "Applications that weren't accepted will appear here.",
-    },
-    withdrawn: {
-      title: 'No withdrawn applications',
-      description: "Applications you've withdrawn will appear here.",
     },
   };
 

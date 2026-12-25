@@ -1,9 +1,9 @@
 // hooks/useTuitionPosts.ts
 // Manages the tuition board list with filter state and 300 ms debounced search.
 
-import { useState, useEffect, useCallback, useRef } from 'react';
-import type { TuitionPost, PostFilters } from '../types/tutor';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { getTuitionPosts } from '../services/tutorApi';
+import type { PostFilters, TuitionPost } from '../types/tutor';
 
 interface UseTuitionPostsReturn {
   data: TuitionPost[];
@@ -74,8 +74,8 @@ export function useTuitionPosts(): UseTuitionPostsReturn {
     setLoading(true);
     setError(null);
     try {
-      const posts = await getTuitionPosts(filters);
-      if (mountedRef.current) setData(posts);
+      const result = await getTuitionPosts(filters);
+      if (mountedRef.current) setData(result.items);
     } catch (err) {
       if (mountedRef.current) {
         setError(err instanceof Error ? err.message : 'Failed to load posts.');

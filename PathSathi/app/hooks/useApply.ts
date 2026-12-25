@@ -48,5 +48,5 @@ export async function findExistingApplication(
   postId: string,
 ): Promise<Application | null> {
   const apps = await getMyApplications();
-  return apps.find((a) => a.postId === postId && a.status !== 'withdrawn') ?? null;
+  return apps.find((a) => a.postId === postId) ?? null;
 }
