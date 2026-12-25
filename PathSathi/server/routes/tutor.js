@@ -468,7 +468,7 @@ router.get(
          FROM tuition_posts tp
          JOIN users u ON u.id = tp.student_id
          WHERE ${whereClause}
-         ORDER BY tp.created_at DESC
+         ORDER BY tp.created_at DESC, tp.id
          LIMIT $${limitN} OFFSET $${offsetN}`,
         params,
       );
@@ -523,6 +523,262 @@ router.get(
   },
 );
 
-// ── Add more routes below (applications, documents, preferences) ──
+// ── POST /api/posts/:id/applications ─────────────────────────────
+// Apply to an open tuition post.
+// Body: { message }
+//
+// Message length: 20–300 characters (trimmed).
+//   The client enforces the same 300-char ceiling in validateApplyMessage(),
+//   so server and client are aligned.
+//
+// Error cases:
+//   400 – message too short or too long
+//   404 – post does not exist or is removed
+//   409 – post is closed  |  already applied (UNIQUE violation caught as PG 23505)
+//   201 – created; body is the new Application with the full post nested
+
+router.post(
+  '/posts/:id/applications',
+  validateId,
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    const postId  = req.params.id;
+    const tutorId = req.user.id;              // never trust the body for identity
+
+    // ── Validate message ──────────────────────────────────────────
+    const raw = req.body.message;
+    if (typeof raw !== 'string' || raw.trim().length === 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'message is required.'));
+    }
+    const message = raw.trim();
+    if (message.length < 20) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Message must be at least 20 characters.'));
+    }
+    if (message.length > 300) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Message must be at most 300 characters.'));
+    }
+
+    try {
+      // ── Check the post exists and is open ────────────────────────
+      const { rows: postRows } = await pool.query(
+        `SELECT
+           tp.id,
+           tp.title,
+           tp.subject,
+           tp.class_level,
+           tp.area,
+           tp.salary,
+           tp.days_per_week,
+           tp.details,
+           tp.status,
+           tp.created_at,
+           u.name AS guardian_name
+         FROM tuition_posts tp
+         JOIN users u ON u.id = tp.student_id
+         WHERE tp.id = $1
+           AND tp.status != 'removed'`,
+        [postId],
+      );
+
+      if (postRows.length === 0) {
+        return next(createError(404, 'NOT_FOUND', 'Tuition post not found.'));
+      }
+
+      const post = postRows[0];
+
+      if (post.status === 'closed') {
+        return next(createError(409, 'POST_CLOSED',
+          'This tuition post is no longer accepting applications.'));
+      }
+
+      // ── Insert the application ────────────────────────────────────
+      // The UNIQUE(post_id, tutor_id) constraint is the final guard against
+      // duplicates even if two requests arrive simultaneously (PG code 23505).
+      let appRow;
+      try {
+        const { rows } = await pool.query(
+          `INSERT INTO applications (post_id, tutor_id, message, status)
+           VALUES ($1, $2, $3, 'pending')
+           RETURNING id, post_id, tutor_id, message, status, created_at`,
+          [postId, tutorId, message],
+        );
+        appRow = rows[0];
+      } catch (insertErr) {
+        if (insertErr.code === '23505') {
+          return next(createError(409, 'ALREADY_APPLIED',
+            'You have already applied to this post.'));
+        }
+        throw insertErr;         // unexpected DB error – re-throw to error handler
+      }
+
+      // ── Return 201 with the full Application shape ────────────────
+      return res.status(201).json({
+        id:         appRow.id,
+        postId:     appRow.post_id,
+        message:    appRow.message,
+        status:     appRow.status,
+        appliedAt:  appRow.created_at instanceof Date
+                      ? appRow.created_at.toISOString()
+                      : appRow.created_at,
+        post:       formatPost(post),
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── GET /api/applications/mine ────────────────────────────────────
+// List the calling tutor's applications, newest first (created_at DESC, id).
+// Optional ?status=pending|accepted|rejected — anything else is 400.
+
+router.get(
+  '/applications/mine',
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    const VALID_STATUSES = ['pending', 'accepted', 'rejected'];
+
+    // ── Optional status filter ────────────────────────────────────
+    let statusFilter = undefined;
+    if (req.query.status !== undefined) {
+      const s = String(req.query.status);
+      if (!VALID_STATUSES.includes(s)) {
+        return next(createError(400, 'VALIDATION_ERROR',
+          `status must be one of: ${VALID_STATUSES.join(', ')}.`));
+      }
+      statusFilter = s;
+    }
+
+    try {
+      // Build the WHERE clause: always filter by tutor_id; optionally by status
+      const params = [req.user.id];
+      let statusClause = '';
+      if (statusFilter) {
+        params.push(statusFilter);
+        statusClause = `AND a.status = $${params.length}`;
+      }
+
+      const { rows } = await pool.query(
+        `SELECT
+           a.id,
+           a.post_id,
+           a.message,
+           a.status,
+           a.created_at,
+           tp.id          AS p_id,
+           tp.title       AS p_title,
+           tp.subject     AS p_subject,
+           tp.class_level AS p_class_level,
+           tp.area        AS p_area,
+           tp.salary      AS p_salary,
+           tp.days_per_week AS p_days_per_week,
+           tp.details     AS p_details,
+           tp.status      AS p_status,
+           tp.created_at  AS p_created_at,
+           gu.name        AS p_guardian_name
+         FROM applications a
+         JOIN tuition_posts tp ON tp.id = a.post_id
+         JOIN users gu         ON gu.id = tp.student_id
+         WHERE a.tutor_id = $1
+           ${statusClause}
+         ORDER BY a.created_at DESC, a.id`,
+        params,
+      );
+
+      const applications = rows.map((row) => ({
+        id:        row.id,
+        postId:    row.post_id,
+        message:   row.message,
+        status:    row.status,
+        appliedAt: row.created_at instanceof Date
+                     ? row.created_at.toISOString()
+                     : row.created_at,
+        post: formatPost({
+          id:           row.p_id,
+          title:        row.p_title,
+          subject:      row.p_subject,
+          class_level:  row.p_class_level,
+          area:         row.p_area,
+          salary:       row.p_salary,
+          days_per_week: row.p_days_per_week,
+          details:      row.p_details,
+          status:       row.p_status,
+          created_at:   row.p_created_at,
+          guardian_name: row.p_guardian_name,
+        }),
+      }));
+
+      return res.json(applications);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── DELETE /api/applications/:id ──────────────────────────────────
+// Withdraw (delete) one of my own pending applications.
+//
+// The DELETE query itself includes the ownership and status check in its
+// WHERE clause.  This means a moderator accepting the application at the
+// exact same moment cannot race: if status is no longer 'pending' by the
+// time our DELETE executes, 0 rows are affected and we know to 409.
+//
+// Error cases:
+//   404 – not found, or belongs to another tutor
+//   409 – found but status is not pending (accepted or rejected)
+//   204 – deleted
+
+router.delete(
+  '/applications/:id',
+  validateId,
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    const appId   = req.params.id;
+    const tutorId = req.user.id;
+
+    try {
+      // First check whether the application exists and belongs to this tutor,
+      // so we can return the right error (404 vs 409) rather than just 0 rows.
+      const { rows: found } = await pool.query(
+        `SELECT id, status FROM applications WHERE id = $1 AND tutor_id = $2`,
+        [appId, tutorId],
+      );
+
+      if (found.length === 0) {
+        return next(createError(404, 'NOT_FOUND', 'Application not found.'));
+      }
+
+      if (found[0].status !== 'pending') {
+        return next(createError(409, 'CONFLICT',
+          'Only pending applications can be withdrawn.'));
+      }
+
+      // The WHERE clause repeats the pending guard so a concurrent status
+      // change between the SELECT and this DELETE is never silently lost.
+      const { rowCount } = await pool.query(
+        `DELETE FROM applications
+         WHERE id = $1
+           AND tutor_id = $2
+           AND status = 'pending'`,
+        [appId, tutorId],
+      );
+
+      if (rowCount === 0) {
+        // A moderator accepted/rejected it in the gap between our SELECT and DELETE
+        return next(createError(409, 'CONFLICT',
+          'Only pending applications can be withdrawn.'));
+      }
+
+      return res.status(204).send();
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── Add more routes below (documents, preferences) ───────────────
 
 module.exports = router;

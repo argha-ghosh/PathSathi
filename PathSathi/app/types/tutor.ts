@@ -3,8 +3,8 @@
 
 export type PostStatus = 'open' | 'closed';
 
-// 'withdrawn' removed: the app no longer tracks withdrawn applications.
-// The DB still has the value but we delete the row instead (DELETE /api/applications/:id).
+// Withdrawing deletes the application (DELETE /api/applications/:id),
+// so there is no separate status for it.
 export type ApplicationStatus = 'pending' | 'accepted' | 'rejected';
 
 // 'approved' is the DB value; the server maps it to 'verified' before sending.

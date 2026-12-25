@@ -1,9 +1,13 @@
 // services/tutorApi.ts
 // Real API calls for the Tutor module.
 // Every function uses apiClient (Axios) from services/api.ts.
-// EXPO_PUBLIC_API_URL must be set in the app's .env file — if it is missing,
-// every call will fail with a NETWORK_ERROR and the hooks will show their
-// error + Retry states.
+//
+// EXPO_PUBLIC_API_URL must be set in app/.env. If it is missing, every
+// function throws a clear CONFIG_ERROR (see requireApiUrl) and the screens
+// show it in their error + Retry state. There is no fake data.
+//
+// Server errors arrive as ApiError (from api.ts), whose .message is the
+// server's own "message" field, e.g. "You have already applied to this post."
 
 import type {
     Application,
@@ -11,12 +15,24 @@ import type {
     TuitionPost,
     TutorProfile,
 } from '../types/tutor';
-import { apiClient } from './api';
+import { ApiError, apiClient, IS_REAL_API } from './api';
+
+// Stops a request from going to an empty base URL and explains why.
+function requireApiUrl(): void {
+  if (!IS_REAL_API) {
+    throw new ApiError(
+      'CONFIG_ERROR',
+      'EXPO_PUBLIC_API_URL is not set. Add it to app/.env and restart Expo with "npx expo start -c".',
+      0,
+    );
+  }
+}
 
 // ── Profile ───────────────────────────────────────────────────────────────
 
 // GET /api/tutors/me/profile
 export async function getMyProfile(): Promise<TutorProfile> {
+  requireApiUrl();
   const { data } = await apiClient.get<TutorProfile>('/api/tutors/me/profile');
   return data;
 }
@@ -25,6 +41,7 @@ export async function getMyProfile(): Promise<TutorProfile> {
 export async function updateMyProfile(
   profile: Omit<TutorProfile, 'id' | 'verification'>,
 ): Promise<TutorProfile> {
+  requireApiUrl();
   const { data } = await apiClient.put<TutorProfile>(
     '/api/tutors/me/profile',
     {
@@ -54,6 +71,7 @@ export async function getTuitionPosts(
   page = 1,
   limit = 20,
 ): Promise<{ items: TuitionPost[]; total: number }> {
+  requireApiUrl();
   const params: Record<string, string | number> = { page, limit };
 
   if (filters) {
@@ -74,6 +92,7 @@ export async function getTuitionPosts(
 
 // GET /api/posts/:id
 export async function getTuitionPost(id: string): Promise<TuitionPost> {
+  requireApiUrl();
   const { data } = await apiClient.get<TuitionPost>(`/api/posts/${id}`);
   return data;
 }
@@ -81,10 +100,13 @@ export async function getTuitionPost(id: string): Promise<TuitionPost> {
 // ── Applications ──────────────────────────────────────────────────────────
 
 // POST /api/posts/:id/applications
+// 201 → the new Application (with its post nested).
+// 400 → message too short/long.  409 → post closed or already applied.
 export async function applyToPost(
   postId: string,
   message: string,
 ): Promise<Application> {
+  requireApiUrl();
   const { data } = await apiClient.post<Application>(
     `/api/posts/${postId}/applications`,
     { message },
@@ -92,14 +114,17 @@ export async function applyToPost(
   return data;
 }
 
-// GET /api/applications/mine
+// GET /api/applications/mine — newest first.
 export async function getMyApplications(): Promise<Application[]> {
+  requireApiUrl();
   const { data } = await apiClient.get<Application[]>('/api/applications/mine');
   return data;
 }
 
 // DELETE /api/applications/:id
-// Removes a pending application so the tutor can apply again.
-export async function deleteApplication(id: string): Promise<void> {
+// 204 with no body, so the caller removes the item from its own list.
+// 409 → the application is no longer pending (accepted or rejected).
+export async function withdrawApplication(id: string): Promise<void> {
+  requireApiUrl();
   await apiClient.delete(`/api/applications/${id}`);
 }

@@ -64,7 +64,7 @@ export function ApplicationCard({
   function handleWithdraw() {
     Alert.alert(
       'Withdraw Application',
-      'Are you sure you want to withdraw this application? This cannot be undone.',
+      'Are you sure you want to withdraw this application? You can apply to this post again afterwards.',
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -91,7 +91,7 @@ export function ApplicationCard({
         <View style={styles.subjectBadge}>
           <Text style={styles.subjectText}>{post.subject}</Text>
         </View>
-        {/* StatusBadge shows pending / accepted / rejected / withdrawn */}
+        {/* StatusBadge shows pending / accepted / rejected */}
         <StatusBadge status={application.status} />
       </View>
 
@@ -123,7 +123,7 @@ export function ApplicationCard({
           Applied {formatDate(application.appliedAt)}
         </Text>
 
-        {/* Only pending applications can be withdrawn */}
+        {/* Only a pending application can be withdrawn */}
         {application.status === 'pending' ? (
           <TouchableOpacity
             style={styles.withdrawButton}
