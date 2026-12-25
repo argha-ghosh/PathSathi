@@ -11,6 +11,7 @@
 
 import type {
     Application,
+    Category,
     PostFilters,
     TuitionPost,
     TutorProfile,
@@ -58,6 +59,16 @@ export async function updateMyProfile(
       bio:            profile.bio,
     },
   );
+  return data;
+}
+
+// ── Categories ────────────────────────────────────────────────────────────
+
+// GET /api/categories — subjects and class levels managed by the admin.
+// Public route; sorted by type, then name.
+export async function getCategories(): Promise<Category[]> {
+  requireApiUrl();
+  const { data } = await apiClient.get<Category[]>('/api/categories');
   return data;
 }
 

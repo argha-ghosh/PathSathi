@@ -49,6 +49,13 @@ export interface TutorProfile {
   verification: { status: VerificationStatus; reason?: string };
 }
 
+// One row from GET /api/categories.
+export interface Category {
+  id: string;
+  type: 'subject' | 'class_level';
+  name: string;
+}
+
 export interface PostFilters {
   search: string;
   subject?: string;
