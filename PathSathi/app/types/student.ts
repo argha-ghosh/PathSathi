@@ -1,5 +1,7 @@
 // types/student.ts
-// Domain types for the Student module.
+// Domain types for the Student module, matched 1:1 to the JSON the
+// Student API routes return (camelCase, NUMERIC as numbers, ISO dates).
+// Reviews (N1) and reports (N2) get their types when those branches land.
 
 export interface StudentUser {
   id: string;
@@ -9,13 +11,16 @@ export interface StudentUser {
   role: 'student';
 }
 
-// ── Tutor Profile (read-only from student's perspective) ────────
+// ── Tutor profile (read-only, public student view) ───────────────
+// No photo and no teaching method: neither exists in the database.
+// 'education' backs up 'university' on screens when university is empty.
 export type TutorVerificationStatus = 'pending' | 'verified' | 'rejected';
 
 export interface TutorProfilePublic {
   id: string;
   name: string;
-  photo?: string;
+  bio: string;
+  education?: string;
   university: string;
   department: string;
   year: string;
@@ -25,17 +30,32 @@ export interface TutorProfilePublic {
   expectedSalary: number;
   experience: string;
   availability: string[];
-  bio: string;
-  teachingMethod: 'Home' | 'Online' | 'Both';
-  verification: { status: TutorVerificationStatus; reason?: string };
+  verification: { status: TutorVerificationStatus };
+  rating: number;
+  reviewCount: number;
+  // Legacy mock-only fields: the API never sends these (tutors have no
+  // photo or teaching method in the database) and no screen reads them.
+  // They stay optional so untouched shared mock files still typecheck.
+  photo?: string;
+  teachingMethod?: string;
+}
+
+// Compact tutor summary nested in each applicant card.
+export interface TutorSummary {
+  id: string;
+  name: string;
+  university: string;
+  education?: string;
+  subjects: string[];
+  expectedSalary: number;
   rating: number;
   reviewCount: number;
 }
 
-// ── Student Tuition Post ─────────────────────────────────────────
-export type StudentPostStatus = 'open' | 'filled' | 'closed';
-export type TeachingMethod = 'Home Tuition' | 'Online' | 'Both';
+// ── Student tuition post ─────────────────────────────────────────
+export type StudentPostStatus = 'open' | 'closed';
 export type TutorGender = 'Male' | 'Female' | 'Any';
+export type TeachingMethod = 'Home Tuition' | 'Online' | 'Both';
 
 export interface StudentTuitionPost {
   id: string;
@@ -44,36 +64,57 @@ export interface StudentTuitionPost {
   title: string;
   subject: string;
   classLevel: string;
-  numberOfStudents: number;
-  tutorGender: TutorGender;
-  teachingMethod: TeachingMethod;
+  numberOfStudents: number | null;
+  tutorGender: TutorGender | null;
+  teachingMethod: TeachingMethod | null;
   daysPerWeek: number;
-  preferredTime: string;
-  division: string;
-  district: string;
+  preferredTime: string | null;
+  division: string | null;
+  district: string | null;
   area: string;
   minSalary: number;
-  maxSalary: number;
+  maxSalary: number | null;
   description: string;
   status: StudentPostStatus;
   createdAt: string;
   applicantCount: number;
 }
 
-// ── Application (tutor applies to student's post) ───────────────
+// Payload for POST /api/posts. Salary semantics: the form's minimum
+// salary is stored as the post's salary; maximum goes to max_salary.
+export interface CreatePostPayload {
+  title: string;
+  subject: string;
+  classLevel: string;
+  area: string;
+  daysPerWeek: number;
+  minSalary: number;
+  maxSalary: number;
+  description: string;
+  numberOfStudents?: number;
+  tutorGender?: TutorGender;
+  teachingMethod?: TeachingMethod;
+  preferredTime?: string;
+  division?: string;
+  district?: string;
+}
+
+// ── Applications on my posts ─────────────────────────────────────
 export type StudentApplicationStatus = 'pending' | 'accepted' | 'rejected';
 
 export interface StudentApplication {
   id: string;
   postId: string;
   tutorId: string;
-  tutor: TutorProfilePublic;
+  tutor: TutorSummary;
   message: string;
   status: StudentApplicationStatus;
   appliedAt: string;
 }
 
-// ── Rating & Review ─────────────────────────────────────────────
+// Legacy shapes still referenced by untouched shared mock files so the
+// project typechecks; they carry no runtime behaviour. N1 (reviews) will
+// replace Review with the server-backed shape.
 export interface Review {
   id: string;
   tutorId: string;
@@ -84,18 +125,6 @@ export interface Review {
   createdAt: string;
 }
 
-// ── Filters ─────────────────────────────────────────────────────
-export interface TutorFilters {
-  search: string;
-  subject?: string;
-  classLevel?: string;
-  area?: string;
-  minSalary?: number;
-  maxSalary?: number;
-  teachingMethod?: string;
-}
-
-// ── Booking ──────────────────────────────────────────────────────
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled';
 
 export interface BookingRequest {
@@ -109,4 +138,20 @@ export interface BookingRequest {
   message: string;
   status: BookingStatus;
   createdAt: string;
+}
+
+// ── Tutor browsing filters ──────────────────────────────────────
+// No teachingMethod filter: tutors have none in the database.
+export interface TutorFilters {
+  search: string;
+  subject?: string;
+  classLevel?: string;
+  area?: string;
+  minSalary?: number;
+  maxSalary?: number;
+}
+
+export interface TutorsPage {
+  items: TutorProfilePublic[];
+  total: number;
 }
