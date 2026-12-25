@@ -30,6 +30,8 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useMyPosts } from '../../../hooks/useMyPosts';
 import { useCategories } from '../../../hooks/useCategories';
+import { useMyReports } from '../../../hooks/useMyReports';
+import { ReportModal } from '../../../components/student/ReportModal';
 import type {
   StudentApplication,
   StudentTuitionPost,
@@ -49,6 +51,8 @@ const DAYS_PER_WEEK = ['1', '2', '3', '4', '5', '6', '7'];
 
 export default function MyPostsScreen() {
   const posts = useMyPosts();
+  const reportHook = useMyReports();
+  const [reportTarget, setReportTarget] = useState<{ tutorId: string; tutorName: string } | null>(null);
   const {
     status, error, refetch,
     creating, createError, clearCreateError, create,
@@ -204,6 +208,21 @@ export default function MyPostsScreen() {
           onClose={closeApplicantsModal}
           onRetry={() => applicantsPostId && void loadApplicants(applicantsPostId)}
           onDecide={confirmDecide}
+          onReport={(tutorId, tutorName) => setReportTarget({ tutorId, tutorName })}
+        />
+      )}
+
+      {/* Report Modal — triggered from the applicants list */}
+      {reportTarget && (
+        <ReportModal
+          visible
+          tutorName={reportTarget.tutorName}
+          submitting={reportHook.submitting}
+          submitError={reportHook.submitError}
+          onClose={() => { setReportTarget(null); reportHook.clearSubmitError(); }}
+          onSubmit={async (reason, details) =>
+            reportHook.submit({ targetType: 'user', targetId: reportTarget.tutorId, reason, details })
+          }
         />
       )}
     </SafeAreaView>
@@ -296,7 +315,7 @@ function MetaChip({ icon, label }: { icon: React.ComponentProps<typeof Ionicons>
 // ---------------------------------------------------------------------------
 
 function ApplicantsModal({
-  post, applicants, status, error, decidingAppId, onClose, onRetry, onDecide,
+  post, applicants, status, error, decidingAppId, onClose, onRetry, onDecide, onReport,
 }: {
   post: StudentTuitionPost;
   applicants: StudentApplication[];
@@ -306,6 +325,7 @@ function ApplicantsModal({
   onClose: () => void;
   onRetry: () => void;
   onDecide: (app: StudentApplication, next: 'accepted' | 'rejected') => void;
+  onReport: (tutorId: string, tutorName: string) => void;
 }) {
   return (
     <Modal visible animationType="slide" presentationStyle="pageSheet">
@@ -403,6 +423,16 @@ function ApplicantsModal({
                     </Pressable>
                   </View>
                 )}
+                {/* Report button — available for any applicant regardless of status */}
+                <Pressable
+                  style={modalStyles.reportBtn}
+                  onPress={() => onReport(app.tutorId, app.tutor.name)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Report ${app.tutor.name}`}
+                >
+                  <Ionicons name="flag-outline" size={14} color={Colors.rejected} />
+                  <Text style={modalStyles.reportBtnText}>Report</Text>
+                </Pressable>
               </View>
             ))}
           </ScrollView>
@@ -827,6 +857,11 @@ const modalStyles = StyleSheet.create({
     borderRadius: Radius.lg,
   },
   rejectBtnText: { fontSize: Typography.sm, color: Colors.rejected, fontWeight: Typography.semiBold },
+  reportBtn: {
+    flexDirection: 'row', alignItems: 'center', gap: 4,
+    alignSelf: 'flex-end', paddingVertical: 4, paddingHorizontal: Spacing.sm,
+  },
+  reportBtnText: { fontSize: Typography.xs, color: Colors.rejected },
 });
 
 const pickerStyles = StyleSheet.create({

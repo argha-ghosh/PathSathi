@@ -152,6 +152,32 @@ export interface BookingRequest {
   createdAt: string;
 }
 
+// ── Reports (N2) ────────────────────────────────────────────────
+export type ReportReason =
+  | 'fake_profile'
+  | 'scam_or_advance_fee'
+  | 'inappropriate_content'
+  | 'other';
+
+export type ReportStatus = 'open' | 'actioned' | 'dismissed' | 'escalated';
+
+export interface Report {
+  id: string;
+  targetType: 'user';
+  targetId: string;
+  reason: ReportReason;
+  details: string | null;
+  status: ReportStatus;
+  createdAt: string;
+}
+
+export interface CreateReportPayload {
+  targetType: 'user';
+  targetId: string;
+  reason: ReportReason;
+  details?: string;
+}
+
 // ── Tutor browsing filters ──────────────────────────────────────
 // No teachingMethod filter: tutors have none in the database.
 export interface TutorFilters {

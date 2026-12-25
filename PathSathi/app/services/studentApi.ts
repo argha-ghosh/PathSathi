@@ -143,7 +143,21 @@ export async function unsaveTutor(tutorId: string): Promise<void> {
   await apiClient.delete(`/api/saved-tutors/${tutorId}`);
 }
 
-// ── Reviews (N1) ──────────────────────────────────────────────────
+// ── Reports (N2) ──────────────────────────────────────────────────
+
+// POST /api/reports — file a report against a tutor.
+export async function submitReport(payload: import('../types/student').CreateReportPayload): Promise<import('../types/student').Report> {
+  requireApiUrl();
+  const { data } = await apiClient.post<import('../types/student').Report>('/api/reports', payload);
+  return data;
+}
+
+// GET /api/reports/mine — my own reports, newest first.
+export async function getMyReports(): Promise<import('../types/student').Report[]> {
+  requireApiUrl();
+  const { data } = await apiClient.get<import('../types/student').Report[]>('/api/reports/mine');
+  return data;
+}
 
 // GET /api/tutors/:id/reviews — list of reviews, newest first.
 export async function getTutorReviews(tutorId: string): Promise<Review[]> {
