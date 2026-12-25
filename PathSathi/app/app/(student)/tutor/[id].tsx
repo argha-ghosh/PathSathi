@@ -26,7 +26,9 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { useSavedTutors } from '../../../hooks/useSavedTutors';
 import { useReviews } from '../../../hooks/useReviews';
+import { useMyReports } from '../../../hooks/useMyReports';
 import { getTutorById } from '../../../services/studentApi';
+import { ReportModal } from '../../../components/student/ReportModal';
 import type { TutorProfilePublic } from '../../../types/student';
 import {
   Colors, Radius, Shadow, Spacing, TouchTarget, Typography,
@@ -90,6 +92,8 @@ function TutorDetailLoaded({
   saved: ReturnType<typeof useSavedTutors>;
 }) {
   const reviews = useReviews(tutor.id, tutor.rating, tutor.reviewCount);
+  const reportHook = useMyReports();
+  const [reportVisible, setReportVisible] = useState(false);
   const isSaved = saved.isSaved(tutor.id);
   const headline = tutor.university || tutor.education || '';
 
@@ -119,10 +123,28 @@ function TutorDetailLoaded({
             />
           )}
         </Pressable>
+        <Pressable
+          style={styles.reportBtn}
+          onPress={() => setReportVisible(true)}
+          accessibilityLabel="Report this tutor"
+          accessibilityRole="button"
+        >
+          <Ionicons name="flag-outline" size={20} color={Colors.rejected} />
+        </Pressable>
       </View>
 
+      <ReportModal
+        visible={reportVisible}
+        tutorName={tutor.name}
+        submitting={reportHook.submitting}
+        submitError={reportHook.submitError}
+        onClose={() => { setReportVisible(false); reportHook.clearSubmitError(); }}
+        onSubmit={async (reason, details) =>
+          reportHook.submit({ targetType: 'user', targetId: tutor.id, reason, details })
+        }
+      />
+
       <KeyboardAvoidingView
-        style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={60}
       >
@@ -400,6 +422,7 @@ const styles = StyleSheet.create({
     fontSize: Typography.lg, fontWeight: Typography.semiBold, color: Colors.textPrimary,
   },
   bookmarkBtn: { width: TouchTarget, height: TouchTarget, alignItems: 'center', justifyContent: 'center' },
+  reportBtn: { width: TouchTarget, height: TouchTarget, alignItems: 'center', justifyContent: 'center' },
   scroll: { paddingBottom: Spacing['4xl'] },
   profileCard: {
     backgroundColor: Colors.surface, alignItems: 'center',
