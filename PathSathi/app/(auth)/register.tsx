@@ -2,34 +2,35 @@
 // Unified registration screen – handles both Tutor and Student roles.
 // Role is passed via query param: /(auth)/register?role=tutor or ?role=student
 
+import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import {
-  View,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  StyleSheet,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  ActivityIndicator,
-  type KeyboardTypeOptions,
-  type ReturnKeyTypeOptions,
+    ActivityIndicator,
+    KeyboardAvoidingView,
+    Platform,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View,
+    type KeyboardTypeOptions,
+    type ReturnKeyTypeOptions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useLocalSearchParams } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
 
-import { useAuth } from '../../context/AuthContext';
-import { AuthError } from '../../services/authApi';
 import {
-  Colors,
-  Typography,
-  Spacing,
-  Radius,
-  Shadow,
-  TouchTarget,
+    Colors,
+    Radius,
+    Shadow,
+    Spacing,
+    TouchTarget,
+    Typography,
 } from '../../constants/theme';
+import { useAuth } from '../../context/AuthContext';
+import { ApiError } from '../../services/api';
+import { AuthError } from '../../services/authApi';
 
 interface FormErrors {
   name?: string;
@@ -110,7 +111,7 @@ export default function RegisterScreen() {
         router.replace('/(student)/home' as never);
       }
     } catch (err) {
-      if (err instanceof AuthError) {
+      if ((err instanceof AuthError || err instanceof ApiError) && err instanceof Error) {
         setGlobalError(err.message);
       } else {
         setGlobalError('Something went wrong. Please try again.');

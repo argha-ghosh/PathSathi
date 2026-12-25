@@ -1,39 +1,50 @@
 // context/AuthContext.tsx
-// Unified auth context for both Tutor and Student roles.
+// Unified auth context for all roles.
+//
+// When EXPO_PUBLIC_API_URL is set:
+//   login/register call the real server; a JWT is stored and attached to every
+//   subsequent apiClient request via setAuthToken / clearAuthToken.
+//
+// When EXPO_PUBLIC_API_URL is NOT set:
+//   falls back to the in-memory mock service so existing screens keep working
+//   without a running server.
+//
 // User session is persisted in AsyncStorage so login survives app restarts.
 
-import React, {
-  createContext,
-  useContext,
-  useState,
-  useCallback,
-  useEffect,
-  useRef,
-} from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { TutorProfile } from '../types/tutor';
+import React, {
+    createContext,
+    useCallback,
+    useContext,
+    useEffect,
+    useReducer,
+    useRef,
+    useState,
+} from 'react';
 import type { AuthUser } from '../services/authApi';
-import {
-  login as apiLogin,
-  registerTutor as apiRegisterTutor,
-  registerStudent as apiRegisterStudent,
-  logout as apiLogout,
-} from '../services/authApi';
+import type { TutorProfile } from '../types/tutor';
+
+// Real API
+import { apiClient, clearAuthToken, IS_REAL_API, setAuthToken } from '../services/api';
+
+// Mock fallbacks (used only when IS_REAL_API === false)
 import { setCurrentUserId } from '../mocks/authStore';
 import {
-  getMyProfile,
-  updateMyProfile,
-} from '../services/tutorApi';
+    login as mockLogin,
+    logout as mockLogout,
+    registerStudent as mockRegisterStudent,
+    registerTutor as mockRegisterTutor
+} from '../services/authApi';
+import { getMyProfile, updateMyProfile } from '../services/tutorApi';
 
+// ── Storage keys ──────────────────────────────────────────────────
 const SESSION_KEY = '@pathsathi_user';
+const TOKEN_KEY   = '@pathsathi_token';
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
+// ── Types ─────────────────────────────────────────────────────────
 
 interface AuthContextValue {
   user: AuthUser | null;
-  // true while restoring session OR during login/register
   authLoading: boolean;
 
   login: (email: string, password: string, role: 'tutor' | 'student' | 'admin' | 'moderator') => Promise<void>;
@@ -41,7 +52,7 @@ interface AuthContextValue {
   registerStudent: (name: string, email: string, password: string, phone: string) => Promise<void>;
   logout: () => Promise<void>;
 
-  // Tutor Profile (only populated when role === 'tutor')
+  // Tutor profile (only populated when role === 'tutor')
   profile: TutorProfile | null;
   profileLoading: boolean;
   profileError: string | null;
@@ -51,9 +62,30 @@ interface AuthContextValue {
   saveError: string | null;
 }
 
-// ---------------------------------------------------------------------------
-// Context
-// ---------------------------------------------------------------------------
+// ── Auth state reducer ────────────────────────────────────────────
+
+type AuthState = {
+  user: AuthUser | null;
+  authLoading: boolean;
+};
+
+type AuthAction =
+  | { type: 'RESTORE'; user: AuthUser | null }
+  | { type: 'SET_USER'; user: AuthUser }
+  | { type: 'CLEAR_USER' }
+  | { type: 'SET_LOADING'; loading: boolean };
+
+function authReducer(state: AuthState, action: AuthAction): AuthState {
+  switch (action.type) {
+    case 'RESTORE':     return { user: action.user, authLoading: false };
+    case 'SET_USER':    return { ...state, user: action.user, authLoading: false };
+    case 'CLEAR_USER':  return { user: null, authLoading: false };
+    case 'SET_LOADING': return { ...state, authLoading: action.loading };
+    default:            return state;
+  }
+}
+
+// ── Context ───────────────────────────────────────────────────────
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
@@ -63,20 +95,19 @@ export function useAuth(): AuthContextValue {
   return ctx;
 }
 
-// ---------------------------------------------------------------------------
-// Provider
-// ---------------------------------------------------------------------------
+// ── Provider ──────────────────────────────────────────────────────
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<AuthUser | null>(null);
-  // Start true — we're restoring session on mount
-  const [authLoading, setAuthLoading] = useState(true);
+  const [{ user, authLoading }, dispatch] = useReducer(authReducer, {
+    user: null,
+    authLoading: true,
+  });
 
-  const [profile, setProfile] = useState<TutorProfile | null>(null);
+  const [profile, setProfile]             = useState<TutorProfile | null>(null);
   const [profileLoading, setProfileLoading] = useState(false);
-  const [profileError, setProfileError] = useState<string | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [profileError, setProfileError]   = useState<string | null>(null);
+  const [saving, setSaving]               = useState(false);
+  const [saveError, setSaveError]         = useState<string | null>(null);
 
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -88,24 +119,54 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     async function restoreSession() {
       try {
-        const stored = await AsyncStorage.getItem(SESSION_KEY);
-        if (stored) {
-          const restored: AuthUser = JSON.parse(stored);
-          // Re-sync the in-memory mock store so API calls work
+        const [storedUser, storedToken] = await Promise.all([
+          AsyncStorage.getItem(SESSION_KEY),
+          AsyncStorage.getItem(TOKEN_KEY),
+        ]);
+
+        if (storedUser) {
+          const restored: AuthUser = JSON.parse(storedUser);
+
+          if (IS_REAL_API && storedToken) {
+            // Re-attach the JWT so API calls work immediately
+            setAuthToken(storedToken);
+
+            // Verify the token is still valid by calling /me
+            try {
+              const { data } = await apiClient.get('/api/auth/me');
+              const freshUser: AuthUser = {
+                id:    data.id,
+                email: data.email,
+                name:  data.name,
+                role:  data.role,
+                phone: data.phone,
+              };
+              if (mountedRef.current) dispatch({ type: 'RESTORE', user: freshUser });
+              return;
+            } catch {
+              // Token expired or user banned — force log-out
+              clearAuthToken();
+              await AsyncStorage.multiRemove([SESSION_KEY, TOKEN_KEY]);
+              if (mountedRef.current) dispatch({ type: 'RESTORE', user: null });
+              return;
+            }
+          }
+
+          // Mock mode — restore from storage directly
           setCurrentUserId(restored.id);
-          if (mountedRef.current) setUser(restored);
+          if (mountedRef.current) dispatch({ type: 'RESTORE', user: restored });
+        } else {
+          if (mountedRef.current) dispatch({ type: 'RESTORE', user: null });
         }
       } catch {
-        // Corrupted storage — ignore and stay logged out
-        await AsyncStorage.removeItem(SESSION_KEY);
-      } finally {
-        if (mountedRef.current) setAuthLoading(false);
+        await AsyncStorage.multiRemove([SESSION_KEY, TOKEN_KEY]);
+        if (mountedRef.current) dispatch({ type: 'RESTORE', user: null });
       }
     }
     void restoreSession();
   }, []);
 
-  // ── Persist user whenever it changes ─────────────────────────
+  // ── Persist user on change ────────────────────────────────────
   useEffect(() => {
     if (user) {
       void AsyncStorage.setItem(SESSION_KEY, JSON.stringify(user));
@@ -114,7 +175,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user]);
 
-  // ── Load tutor profile whenever a tutor is set ───────────────
+  // ── Load tutor profile ────────────────────────────────────────
   const fetchProfile = useCallback(async () => {
     setProfileLoading(true);
     setProfileError(null);
@@ -123,9 +184,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (mountedRef.current) setProfile(p);
     } catch (err) {
       if (mountedRef.current) {
-        setProfileError(
-          err instanceof Error ? err.message : 'Failed to load profile.',
-        );
+        setProfileError(err instanceof Error ? err.message : 'Failed to load profile.');
       }
     } finally {
       if (mountedRef.current) setProfileLoading(false);
@@ -141,89 +200,121 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, fetchProfile]);
 
-  // ---------------------------------------------------------------------------
-  // Auth actions
-  // ---------------------------------------------------------------------------
+  // ── Auth actions ──────────────────────────────────────────────
 
   const login = useCallback(async (
     email: string,
     password: string,
     role: 'tutor' | 'student' | 'admin' | 'moderator',
   ) => {
-    setAuthLoading(true);
+    dispatch({ type: 'SET_LOADING', loading: true });
     try {
-      const authUser = await apiLogin(email, password, role);
-      if (mountedRef.current) setUser(authUser);
-    } finally {
-      if (mountedRef.current) setAuthLoading(false);
+      if (IS_REAL_API) {
+        const { data } = await apiClient.post('/api/auth/login', { email, password });
+        const authUser: AuthUser = data.user;
+        setAuthToken(data.token);
+        await AsyncStorage.setItem(TOKEN_KEY, data.token);
+        if (mountedRef.current) dispatch({ type: 'SET_USER', user: authUser });
+      } else {
+        const authUser = await mockLogin(email, password, role);
+        if (mountedRef.current) dispatch({ type: 'SET_USER', user: authUser });
+      }
+    } catch (err) {
+      dispatch({ type: 'SET_LOADING', loading: false });
+      throw err;
     }
   }, []);
 
-  const registerTutor = useCallback(
-    async (name: string, email: string, password: string) => {
-      setAuthLoading(true);
-      try {
-        const authUser = await apiRegisterTutor(name, email, password);
-        if (mountedRef.current) setUser(authUser);
-      } finally {
-        if (mountedRef.current) setAuthLoading(false);
+  const registerTutor = useCallback(async (
+    name: string,
+    email: string,
+    password: string,
+  ) => {
+    dispatch({ type: 'SET_LOADING', loading: true });
+    try {
+      if (IS_REAL_API) {
+        const { data } = await apiClient.post('/api/auth/register', {
+          name, email, password, role: 'tutor',
+        });
+        const authUser: AuthUser = data.user;
+        setAuthToken(data.token);
+        await AsyncStorage.setItem(TOKEN_KEY, data.token);
+        if (mountedRef.current) dispatch({ type: 'SET_USER', user: authUser });
+      } else {
+        const authUser = await mockRegisterTutor(name, email, password);
+        if (mountedRef.current) dispatch({ type: 'SET_USER', user: authUser });
       }
-    },
-    [],
-  );
+    } catch (err) {
+      dispatch({ type: 'SET_LOADING', loading: false });
+      throw err;
+    }
+  }, []);
 
-  const registerStudent = useCallback(
-    async (name: string, email: string, password: string, phone: string) => {
-      setAuthLoading(true);
-      try {
-        const authUser = await apiRegisterStudent(name, email, password, phone);
-        if (mountedRef.current) setUser(authUser);
-      } finally {
-        if (mountedRef.current) setAuthLoading(false);
+  const registerStudent = useCallback(async (
+    name: string,
+    email: string,
+    password: string,
+    phone: string,
+  ) => {
+    dispatch({ type: 'SET_LOADING', loading: true });
+    try {
+      if (IS_REAL_API) {
+        const { data } = await apiClient.post('/api/auth/register', {
+          name, email, password, phone, role: 'student',
+        });
+        const authUser: AuthUser = data.user;
+        setAuthToken(data.token);
+        await AsyncStorage.setItem(TOKEN_KEY, data.token);
+        if (mountedRef.current) dispatch({ type: 'SET_USER', user: authUser });
+      } else {
+        const authUser = await mockRegisterStudent(name, email, password, phone);
+        if (mountedRef.current) dispatch({ type: 'SET_USER', user: authUser });
       }
-    },
-    [],
-  );
+    } catch (err) {
+      dispatch({ type: 'SET_LOADING', loading: false });
+      throw err;
+    }
+  }, []);
 
   const logout = useCallback(async () => {
-    await apiLogout();
+    if (IS_REAL_API) {
+      clearAuthToken();
+      await AsyncStorage.multiRemove([SESSION_KEY, TOKEN_KEY]);
+    } else {
+      await mockLogout();
+    }
     if (mountedRef.current) {
-      setUser(null);
+      dispatch({ type: 'CLEAR_USER' });
       setProfile(null);
     }
   }, []);
 
-  // ---------------------------------------------------------------------------
-  // Tutor Profile actions
-  // ---------------------------------------------------------------------------
+  // ── Tutor profile actions ─────────────────────────────────────
 
-  const saveProfile = useCallback(
-    async (data: Omit<TutorProfile, 'id' | 'verification'>): Promise<boolean> => {
-      setSaving(true);
-      setSaveError(null);
-      try {
-        const updated = await updateMyProfile(data);
-        if (mountedRef.current) {
-          setProfile(updated);
-          // Also update the stored user name if it changed
-          setUser((prev) =>
-            prev ? { ...prev, name: updated.name } : prev,
-          );
+  const saveProfile = useCallback(async (
+    data: Omit<TutorProfile, 'id' | 'verification'>,
+  ): Promise<boolean> => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      const updated = await updateMyProfile(data);
+      if (mountedRef.current) {
+        setProfile(updated);
+        // Keep the stored user name in sync if the tutor renamed themselves
+        if (user) {
+          dispatch({ type: 'SET_USER', user: { ...user, name: updated.name } });
         }
-        return true;
-      } catch (err) {
-        if (mountedRef.current) {
-          setSaveError(
-            err instanceof Error ? err.message : 'Failed to save profile.',
-          );
-        }
-        return false;
-      } finally {
-        if (mountedRef.current) setSaving(false);
       }
-    },
-    [],
-  );
+      return true;
+    } catch (err) {
+      if (mountedRef.current) {
+        setSaveError(err instanceof Error ? err.message : 'Failed to save profile.');
+      }
+      return false;
+    } finally {
+      if (mountedRef.current) setSaving(false);
+    }
+  }, [user]);
 
   const value: AuthContextValue = {
     user,

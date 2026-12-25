@@ -6,3 +6,12 @@ expo-env.d.ts
 # @end expo-cli
 node_modules/
 .expo/
+
+# Server
+server/.env
+server/uploads/*
+!server/uploads/.gitkeep
+!server/uploads/samples/
+
+# Local env for the app
+.env
