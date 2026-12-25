@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { Platform } from 'react-native';
+import AnnouncementBanner from '../../components/AnnouncementBanner';
 import { Colors, Spacing, Typography } from '../../constants/theme';
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
@@ -43,7 +44,9 @@ const TABS: TabConfig[] = [
 
 export default function TutorTabLayout() {
   return (
-    <Tabs
+    <>
+      <AnnouncementBanner role="tutor" />
+      <Tabs
       screenOptions={{
         // Hide the default Tabs header — each Stack inside a tab has its own
         headerShown: false,
@@ -87,5 +90,6 @@ export default function TutorTabLayout() {
         />
       ))}
     </Tabs>
+    </>
   );
 }
