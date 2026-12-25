@@ -193,7 +193,7 @@ async function seed() {
          'Physics', 'HSC', 'Gulshan', 3500, 4,
          'Need tutor who can cover both Physics and Chemistry for HSC exams.', 'open'),
 
-        ($5, $2, 'Class 9 English',
+        ($5, $6, 'Class 9 English',
          'English', 'Class 9', 'Mirpur', 2000, 2,
          'Basic grammar and writing skills improvement needed.', 'closed')
       ON CONFLICT (id) DO NOTHING;
