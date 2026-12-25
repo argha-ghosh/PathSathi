@@ -1,19 +1,20 @@
 // routes/tutor.js
-// Tutor endpoints — mounted at /api/tutors in server/index.js.
+// Tutor endpoints — router mounted at /api in server/index.js.
+// This file writes the full path for every route it owns.
 //
 // OWNER: Argha (migrations 200-299)
 //
-// Example URLs this file owns:
-//   GET    /api/tutors             browse approved tutors (public)
-//   GET    /api/tutors/me          my own profile         ← literal "me", not :id
-//   PUT    /api/tutors/me          update my profile
-//   GET    /api/tutors/:id         single tutor profile   (validateId guards this)
-//   GET    /api/tutors/board       open tuition posts for tutors to browse
-//   POST   /api/tutors/apply/:id   apply to a post        (validateId guards :id)
+// Full paths this file owns:
+//   GET    /api/tutors/me/profile      my own tutor profile   ← literal before /:id
+//   PUT    /api/tutors/me/profile      update my tutor profile
+//   POST   /api/tutors/me/documents    upload verification documents
+//   GET    /api/posts                  board of open tuition posts for tutors to browse
+//   GET    /api/posts/:id              single post detail     (validateId guards :id)
+//   POST   /api/posts/:id/apply        apply to a post        (validateId guards :id)
 //
 // Rules:
 //   - Auth goes on each individual route, never on router.use().
-//   - Declare literal routes (e.g. /me, /board) before param routes (/:id).
+//   - Declare literal routes (e.g. /me/profile) before param routes (/:id).
 
 'use strict';
 

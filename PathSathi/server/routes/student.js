@@ -1,18 +1,24 @@
 // routes/student.js
-// Student endpoints — mounted at /api/posts in server/index.js.
+// Student endpoints — router mounted at /api in server/index.js.
+// This file writes the full path for every route it owns.
 //
 // OWNER: Samiul (migrations 100-199)
 //
-// Example URLs this file owns:
-//   POST   /api/posts              create a tuition post
-//   GET    /api/posts/mine         my own posts  ← use literal "mine", not :id
-//   GET    /api/posts/:id          single post   (validateId guards this)
-//   PATCH  /api/posts/:id/close    close a post
+// Full paths this file owns:
+//   GET    /api/tutors                   browse approved tutors (public)
+//   GET    /api/tutors/:id               single tutor profile   (validateId guards :id)
+//   GET    /api/posts                    list open tuition posts
+//   GET    /api/posts/mine               my own posts  ← literal "mine" before /:id
+//   POST   /api/posts                    create a tuition post
+//   PATCH  /api/applications/:id/status  update application status (validateId guards :id)
+//   GET    /api/reports                  my submitted reports
+//   POST   /api/reports                  submit a report
+//   GET    /api/saved-tutors             my saved tutors
+//   POST   /api/saved-tutors             save a tutor
 //
 // Rules:
 //   - Auth goes on each individual route, never on router.use().
-//   - Import validateId and place it before any :id param handler so that
-//     /api/posts/mine is never accidentally matched as an id.
+//   - Declare literal routes (e.g. /mine) before param routes (/:id).
 
 'use strict';
 

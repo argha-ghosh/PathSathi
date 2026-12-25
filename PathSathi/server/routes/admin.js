@@ -1,15 +1,16 @@
 // routes/admin.js
-// Admin endpoints — mounted at /api/admin in server/index.js.
+// Admin endpoints — router mounted at /api in server/index.js.
+// This file writes the full path for every route it owns.
 //
 // OWNER: Safin (migrations 400-499)
 //
-// Example URLs this file owns:
+// Full paths this file owns:
 //   GET    /api/admin/stats               platform statistics
 //   GET    /api/admin/users               list all users
 //   PATCH  /api/admin/users/:id/status    ban / suspend a user  (validateId guards :id)
-//   GET    /api/admin/announcements       list announcements
-//   POST   /api/admin/announcements       create announcement
-//   DELETE /api/admin/announcements/:id   (validateId guards :id)
+//   GET    /api/announcements             list announcements     (public)
+//   POST   /api/announcements             create announcement
+//   DELETE /api/announcements/:id         (validateId guards :id)
 //
 // Rules:
 //   - Auth goes on each individual route, never on router.use().

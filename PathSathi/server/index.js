@@ -1,15 +1,28 @@
 // index.js
 // PathSathi API server entry point.
 //
-// Route ownership and URL prefixes:
-//   /api/health        — liveness check
-//   /api/auth          — register, login, me
-//   /api/categories    — subjects and class levels
-//   /api/files         — private file download via signed token
-//   /api/posts         — student: tuition post CRUD            (Samiul, migrations 100-199)
-//   /api/tutors        — tutor: profile, board, applications   (Argha,  migrations 200-299)
-//   /api/moderation    — moderator: reports, verify, warnings  (Shanjidul, migrations 300-399)
-//   /api/admin         — admin: users, stats, announcements    (Safin,  migrations 400-499)
+// Every member router is mounted at /api.
+// Each member writes the full path in their own file.
+//
+// Route ownership:
+//   /api/health        — liveness check (this file)
+//   /api/auth          — register, login, me (routes/auth.js)
+//   /api/categories    — subjects and class levels (routes/categories.js)
+//   /api/files         — private file download via signed token (routes/files.js)
+//
+//   student.js   (Samiul, migrations 100-199):
+//     /api/tutors, /api/tutors/:id, /api/posts, /api/posts/mine,
+//     /api/applications/:id/status, /api/reports, /api/saved-tutors
+//
+//   tutor.js     (Argha, migrations 200-299):
+//     /api/tutors/me/profile, /api/tutors/me/documents,
+//     /api/posts, /api/posts/:id
+//
+//   moderator.js (Shanjidul, migrations 300-399):
+//     /api/moderation/reports, /api/moderation/warnings
+//
+//   admin.js     (Safin, migrations 400-499):
+//     /api/admin/stats, /api/admin/users, /api/announcements
 
 'use strict';
 
@@ -37,14 +50,16 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // ── Mount routes ─────────────────────────────────────────────────
-app.use('/api',             healthRouter);
-app.use('/api/auth',        authRouter);
-app.use('/api/categories',  categoriesRouter);
-app.use('/api/files',       filesRouter);
-app.use('/api/posts',       studentRouter);
-app.use('/api/tutors',      tutorRouter);
-app.use('/api/moderation',  moderatorRouter);
-app.use('/api/admin',       adminRouter);
+app.use('/api',            healthRouter);
+app.use('/api/auth',       authRouter);
+app.use('/api/categories', categoriesRouter);
+app.use('/api/files',      filesRouter);
+// Each role router defines its own full path segments (e.g. /posts, /tutors)
+// and uses requireAuth + requireRole per route, so mounting all at /api is safe.
+app.use('/api',            studentRouter);
+app.use('/api',            tutorRouter);
+app.use('/api',            moderatorRouter);
+app.use('/api',            adminRouter);
 
 // ── 404 for unmatched routes ─────────────────────────────────────
 app.use((req, res) => {
