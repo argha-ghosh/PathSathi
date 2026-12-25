@@ -1,32 +1,85 @@
 // components/tutor/FilterSheet.tsx
-// Modal bottom-sheet style filter panel for the Tuition Board.
-// Uses a plain Modal + Animated slide (no third-party sheet library).
+// Modal bottom-sheet filter panel for the Tuition Board.
+//
+// Subjects and class levels are loaded from GET /api/categories.
+// Areas stay a fixed list (not in the categories table).
+// Salary: shows the server's error message when min > max.
 
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  Modal,
-  View,
-  Text,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
-  ScrollView,
-  TextInput,
-  StyleSheet,
-  Animated,
-  Keyboard,
-} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+    ActivityIndicator,
+    Animated,
+    Keyboard,
+    Modal,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    TouchableWithoutFeedback,
+    View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
-  Colors,
-  Typography,
-  Spacing,
-  Radius,
-  Shadow,
-  TouchTarget,
+    Colors,
+    Radius,
+    Shadow,
+    Spacing,
+    TouchTarget,
+    Typography,
 } from '../../constants/theme';
+import { AREAS } from '../../mocks/options';
+import { apiClient } from '../../services/api';
 import type { PostFilters } from '../../types/tutor';
-import { SUBJECTS, CLASS_LEVELS, AREAS } from '../../mocks/options';
+
+// ── Category shape returned by GET /api/categories ───────────────────────
+interface Category {
+  id: string;
+  type: 'subject' | 'class_level';
+  name: string;
+}
+
+// ── Hook: load subjects + class levels from the API ──────────────────────
+function useCategories() {
+  const [subjects,     setSubjects]     = useState<string[]>([]);
+  const [classLevels,  setClassLevels]  = useState<string[]>([]);
+  const [loading,      setLoading]      = useState(true);
+  const [error,        setError]        = useState<string | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
+
+  const fetchCategories = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { data } = await apiClient.get<Category[]>('/api/categories');
+      if (!mountedRef.current) return;
+      setSubjects(
+        data.filter((c) => c.type === 'subject').map((c) => c.name),
+      );
+      setClassLevels(
+        data.filter((c) => c.type === 'class_level').map((c) => c.name),
+      );
+    } catch (err) {
+      if (mountedRef.current) {
+        setError(err instanceof Error ? err.message : 'Failed to load categories.');
+      }
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void fetchCategories(); }, [fetchCategories]);
+
+  return { subjects, classLevels, loading, error, retry: fetchCategories };
+}
+
+// ── Component ─────────────────────────────────────────────────────────────
 
 interface FilterSheetProps {
   visible: boolean;
@@ -36,61 +89,52 @@ interface FilterSheetProps {
 }
 
 type LocalFilters = Omit<PostFilters, 'search'>;
-
 const EMPTY: LocalFilters = {};
 
 export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetProps) {
   const insets = useSafeAreaInsets();
+  const { subjects, classLevels, loading: catLoading, error: catError, retry } = useCategories();
 
-  // Local draft state; committed only on "Apply"
-  const [draft, setDraft] = useState<LocalFilters>(EMPTY);
-  const [minText, setMinText] = useState('');
-  const [maxText, setMaxText] = useState('');
+  const [draft,    setDraft]    = useState<LocalFilters>(EMPTY);
+  const [minText,  setMinText]  = useState('');
+  const [maxText,  setMaxText]  = useState('');
+  const [salaryErr,setSalaryErr]= useState<string | null>(null);
 
-  // Slide-up animation
   const slideAnim = useRef(new Animated.Value(400)).current;
 
   useEffect(() => {
     if (visible) {
-      // Seed draft from current filters when sheet opens
       setDraft({
-        subject: filters.subject,
+        subject:    filters.subject,
         classLevel: filters.classLevel,
-        area: filters.area,
-        minSalary: filters.minSalary,
-        maxSalary: filters.maxSalary,
+        area:       filters.area,
+        minSalary:  filters.minSalary,
+        maxSalary:  filters.maxSalary,
       });
       setMinText(filters.minSalary !== undefined ? String(filters.minSalary) : '');
       setMaxText(filters.maxSalary !== undefined ? String(filters.maxSalary) : '');
-
-      Animated.spring(slideAnim, {
-        toValue: 0,
-        useNativeDriver: true,
-        bounciness: 4,
-      }).start();
+      setSalaryErr(null);
+      Animated.spring(slideAnim, { toValue: 0, useNativeDriver: true, bounciness: 4 }).start();
     } else {
-      Animated.timing(slideAnim, {
-        toValue: 400,
-        duration: 200,
-        useNativeDriver: true,
-      }).start();
+      Animated.timing(slideAnim, { toValue: 400, duration: 200, useNativeDriver: true }).start();
     }
   }, [visible, filters, slideAnim]);
 
-  function selectSingle(
-    key: 'subject' | 'classLevel' | 'area',
-    value: string,
-  ) {
-    setDraft((prev) => ({
-      ...prev,
-      [key]: prev[key] === value ? undefined : value,
-    }));
+  function selectSingle(key: 'subject' | 'classLevel' | 'area', value: string) {
+    setDraft((prev) => ({ ...prev, [key]: prev[key] === value ? undefined : value }));
   }
 
   function handleApply() {
     Keyboard.dismiss();
     const min = parseInt(minText, 10);
     const max = parseInt(maxText, 10);
+
+    // Client-side salary guard — mirrors the server's 400 message exactly
+    if (!isNaN(min) && !isNaN(max) && min > max) {
+      setSalaryErr('minSalary must not be greater than maxSalary.');
+      return;
+    }
+    setSalaryErr(null);
     onApply({
       ...draft,
       minSalary: isNaN(min) ? undefined : min,
@@ -103,30 +147,18 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
     setDraft(EMPTY);
     setMinText('');
     setMaxText('');
+    setSalaryErr(null);
   }
 
-  const activeCount = [
-    draft.subject,
-    draft.classLevel,
-    draft.area,
-    minText,
-    maxText,
-  ].filter(Boolean).length;
+  const activeCount = [draft.subject, draft.classLevel, draft.area, minText, maxText]
+    .filter(Boolean).length;
 
   return (
-    <Modal
-      visible={visible}
-      transparent
-      animationType="none"
-      onRequestClose={onClose}
-      statusBarTranslucent
-    >
-      {/* Backdrop */}
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <TouchableWithoutFeedback onPress={onClose} accessibilityLabel="Close filter sheet">
         <View style={styles.backdrop} />
       </TouchableWithoutFeedback>
 
-      {/* Sheet */}
       <Animated.View
         style={[
           styles.sheet,
@@ -134,10 +166,8 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
           { transform: [{ translateY: slideAnim }] },
         ]}
       >
-        {/* Handle */}
         <View style={styles.handle} />
 
-        {/* Header */}
         <View style={styles.sheetHeader}>
           <Text style={styles.sheetTitle}>
             Filters{activeCount > 0 ? ` (${activeCount})` : ''}
@@ -152,46 +182,52 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
           </TouchableOpacity>
         </View>
 
-        <ScrollView
-          style={styles.scrollArea}
-          showsVerticalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-        >
-          {/* Subject */}
-          <FilterSection title="Subject">
-            <ChipRow
-              options={SUBJECTS}
-              selected={draft.subject}
-              onSelect={(v) => selectSingle('subject', v)}
-            />
-          </FilterSection>
+        <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
-          {/* Class Level */}
-          <FilterSection title="Class Level">
-            <ChipRow
-              options={CLASS_LEVELS}
-              selected={draft.classLevel}
-              onSelect={(v) => selectSingle('classLevel', v)}
-            />
-          </FilterSection>
+          {/* ── Category loading / error states ─────────────────── */}
+          {catLoading ? (
+            <View style={styles.catLoadingRow}>
+              <ActivityIndicator size="small" color={Colors.primary} />
+              <Text style={styles.catLoadingText}>Loading filters…</Text>
+            </View>
+          ) : catError ? (
+            <View style={styles.catErrorRow}>
+              <Text style={styles.catErrorText}>{catError}</Text>
+              <TouchableOpacity
+                onPress={retry}
+                accessibilityLabel="Retry loading categories"
+                accessibilityRole="button"
+              >
+                <Text style={styles.catRetryText}>Retry</Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <>
+              {/* Subject */}
+              <FilterSection title="Subject">
+                <ChipRow options={subjects} selected={draft.subject} onSelect={(v) => selectSingle('subject', v)} />
+              </FilterSection>
 
-          {/* Area */}
+              {/* Class Level */}
+              <FilterSection title="Class Level">
+                <ChipRow options={classLevels} selected={draft.classLevel} onSelect={(v) => selectSingle('classLevel', v)} />
+              </FilterSection>
+            </>
+          )}
+
+          {/* Area — fixed list, always shown */}
           <FilterSection title="Area">
-            <ChipRow
-              options={AREAS}
-              selected={draft.area}
-              onSelect={(v) => selectSingle('area', v)}
-            />
+            <ChipRow options={AREAS} selected={draft.area} onSelect={(v) => selectSingle('area', v)} />
           </FilterSection>
 
           {/* Salary range */}
           <FilterSection title="Salary Range (BDT / month)">
             <View style={styles.salaryRow}>
-              <View style={styles.salaryInput}>
+              <View style={[styles.salaryInput, salaryErr ? styles.salaryInputError : null]}>
                 <Text style={styles.salaryPrefix}>৳</Text>
                 <TextInput
                   value={minText}
-                  onChangeText={setMinText}
+                  onChangeText={(t) => { setMinText(t); setSalaryErr(null); }}
                   keyboardType="number-pad"
                   placeholder="Min"
                   placeholderTextColor={Colors.textTertiary}
@@ -201,11 +237,11 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
                 />
               </View>
               <Text style={styles.salarySep}>–</Text>
-              <View style={styles.salaryInput}>
+              <View style={[styles.salaryInput, salaryErr ? styles.salaryInputError : null]}>
                 <Text style={styles.salaryPrefix}>৳</Text>
                 <TextInput
                   value={maxText}
-                  onChangeText={setMaxText}
+                  onChangeText={(t) => { setMaxText(t); setSalaryErr(null); }}
                   keyboardType="number-pad"
                   placeholder="Max"
                   placeholderTextColor={Colors.textTertiary}
@@ -215,13 +251,14 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
                 />
               </View>
             </View>
+            {salaryErr ? (
+              <Text style={styles.salaryError} accessibilityRole="alert">{salaryErr}</Text>
+            ) : null}
           </FilterSection>
 
-          {/* Bottom padding for scroll */}
           <View style={{ height: Spacing['2xl'] }} />
         </ScrollView>
 
-        {/* Action buttons */}
         <View style={styles.actionRow}>
           <TouchableOpacity
             style={styles.resetButton}
@@ -247,17 +284,9 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
   );
 }
 
-// ---------------------------------------------------------------------------
-// Internal sub-components
-// ---------------------------------------------------------------------------
+// ── Internal sub-components ───────────────────────────────────────────────
 
-function FilterSection({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
+function FilterSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={sectionStyles.wrapper}>
       <Text style={sectionStyles.title}>{title}</Text>
@@ -289,9 +318,7 @@ function ChipRow({
             accessibilityState={{ checked: active }}
             accessibilityLabel={option}
           >
-            <Text
-              style={[chipRowStyles.label, active && chipRowStyles.labelActive]}
-            >
+            <Text style={[chipRowStyles.label, active && chipRowStyles.labelActive]}>
               {option}
             </Text>
           </TouchableOpacity>
@@ -301,9 +328,7 @@ function ChipRow({
   );
 }
 
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
+// ── Styles ────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   backdrop: {
@@ -348,6 +373,41 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.base,
   },
+  // Category loading / error
+  catLoadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.base,
+  },
+  catLoadingText: {
+    fontSize: Typography.sm,
+    color: Colors.textSecondary,
+  },
+  catErrorRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.sm,
+    backgroundColor: Colors.errorSurface,
+    borderRadius: Radius.md,
+    borderWidth: 1,
+    borderColor: Colors.rejectedBorder,
+    marginTop: Spacing.base,
+  },
+  catErrorText: {
+    flex: 1,
+    fontSize: Typography.sm,
+    color: Colors.error,
+  },
+  catRetryText: {
+    fontSize: Typography.sm,
+    fontWeight: Typography.semiBold,
+    color: Colors.primary,
+  },
+  // Salary
   salaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -363,6 +423,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.sm,
     height: 44,
     backgroundColor: Colors.surface,
+  },
+  salaryInputError: {
+    borderColor: Colors.error,
+    backgroundColor: Colors.errorSurface,
   },
   salaryPrefix: {
     fontSize: Typography.base,
@@ -380,6 +444,12 @@ const styles = StyleSheet.create({
     fontSize: Typography.md,
     color: Colors.textTertiary,
   },
+  salaryError: {
+    marginTop: Spacing.xs,
+    fontSize: Typography.xs,
+    color: Colors.error,
+  },
+  // Actions
   actionRow: {
     flexDirection: 'row',
     gap: Spacing.sm,
