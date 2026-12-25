@@ -12,6 +12,7 @@
 //   GET    /api/posts/:id                         (validateId guards :id)
 //   POST   /api/posts/:id/applications            (validateId guards :id)
 //   GET    /api/applications/mine
+//   DELETE /api/applications/:id                  (validateId guards :id)
 //   GET    /api/tutors/me/documents
 //   POST   /api/tutors/me/documents
 //   DELETE /api/tutors/me/documents/:id           (validateId guards :id)
@@ -26,14 +27,502 @@
 'use strict';
 
 const { Router } = require('express');
-// const requireAuth  = require('../middleware/requireAuth');
-// const requireRole  = require('../middleware/requireRole');
-// const validate     = require('../middleware/validate');
-// const validateId   = require('../middleware/validateId');
-// const pool         = require('../lib/db');
+const requireAuth = require('../middleware/requireAuth');
+const requireRole = require('../middleware/requireRole');
+const validate    = require('../middleware/validate');
+const validateId  = require('../middleware/validateId');
+const pool        = require('../lib/db');
+const { createError } = require('../lib/errorHandler');
 
 const router = Router();
 
-// ── Add your routes below ─────────────────────────────────────────
+// ── Helpers ───────────────────────────────────────────────────────
+
+// Valid day abbreviations for the availability field.
+const VALID_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+
+/**
+ * Map a tutor_profiles row (plus the joined users.name) into the shape
+ * the client expects.
+ *
+ * DB column → client field:
+ *   users.name             → name
+ *   university             → university
+ *   department             → department
+ *   study_year             → year
+ *   subjects (TEXT[])      → subjects
+ *   class_levels (TEXT[])  → classLevels
+ *   areas (TEXT[])         → areas
+ *   expected_salary        → expectedSalary  (cast to Number)
+ *   experience             → experience
+ *   availability           → availability    (comma-split, filtered to valid days)
+ *   bio                    → bio
+ *   verification_status    → verification.status
+ *                            "approved" in DB → "verified" in app
+ *   rejection_reason       → verification.reason  (only when status is rejected)
+ */
+function formatProfile(row) {
+  // availability is stored as a comma-separated string, e.g. "Sat,Sun,Mon"
+  const availabilityRaw = row.availability ?? '';
+  const availability = availabilityRaw
+    .split(',')
+    .map((d) => d.trim())
+    .filter((d) => VALID_DAYS.includes(d));
+
+  // Map DB "approved" → app "verified"; keep "pending" and "rejected" as-is
+  const dbStatus = row.verification_status;
+  const verificationStatus = dbStatus === 'approved' ? 'verified' : dbStatus;
+
+  const verification = { status: verificationStatus };
+  if (verificationStatus === 'rejected' && row.rejection_reason) {
+    verification.reason = row.rejection_reason;
+  }
+
+  return {
+    id:             row.user_id,
+    name:           row.name,
+    university:     row.university    ?? '',
+    department:     row.department    ?? '',
+    year:           row.study_year    ?? '',
+    subjects:       row.subjects      ?? [],
+    classLevels:    row.class_levels  ?? [],
+    areas:          row.areas         ?? [],
+    expectedSalary: row.expected_salary !== null
+                      ? Number(row.expected_salary)
+                      : 0,
+    experience:     row.experience    ?? '',
+    availability,
+    bio:            row.bio           ?? '',
+    verification,
+  };
+}
+
+// ── GET /api/tutors/me/profile ────────────────────────────────────
+
+router.get(
+  '/tutors/me/profile',
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT
+           tp.user_id,
+           u.name,
+           tp.bio,
+           tp.education,
+           tp.experience,
+           tp.subjects,
+           tp.class_levels,
+           tp.areas,
+           tp.expected_salary,
+           tp.availability,
+           tp.verification_status,
+           tp.rejection_reason,
+           tp.university,
+           tp.department,
+           tp.study_year
+         FROM tutor_profiles tp
+         JOIN users u ON u.id = tp.user_id
+         WHERE tp.user_id = $1`,
+        [req.user.id],
+      );
+
+      if (rows.length === 0) {
+        return next(createError(404, 'NOT_FOUND', 'Tutor profile not found.'));
+      }
+
+      return res.json(formatProfile(rows[0]));
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── PUT /api/tutors/me/profile ────────────────────────────────────
+
+router.put(
+  '/tutors/me/profile',
+  requireAuth,
+  requireRole('tutor'),
+  validate.body(['name', 'university', 'department', 'year', 'subjects', 'classLevels', 'areas', 'expectedSalary']),
+  async (req, res, next) => {
+    const {
+      name,
+      university,
+      department,
+      year,
+      subjects,
+      classLevels,
+      areas,
+      expectedSalary,
+      experience,
+      availability,
+      bio,
+    } = req.body;
+
+    // ── Validate field types and values ───────────────────────────
+
+    if (typeof name !== 'string' || name.trim().length === 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Name must be a non-empty string.'));
+    }
+    if (typeof university !== 'string' || university.trim().length === 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'University must be a non-empty string.'));
+    }
+    if (typeof department !== 'string' || department.trim().length === 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Department must be a non-empty string.'));
+    }
+    if (typeof year !== 'string' || year.trim().length === 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Year must be a non-empty string.'));
+    }
+    if (!Array.isArray(subjects) || subjects.length === 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'At least one subject is required.'));
+    }
+    if (!Array.isArray(classLevels) || classLevels.length === 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'At least one class level is required.'));
+    }
+    if (!Array.isArray(areas) || areas.length === 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'At least one area is required.'));
+    }
+
+    const salary = Number(expectedSalary);
+    if (!Number.isFinite(salary) || salary <= 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Expected salary must be a positive number.'));
+    }
+
+    // availability is optional; sanitise to only valid day abbreviations
+    const rawDays = Array.isArray(availability) ? availability : [];
+    const cleanDays = rawDays.filter((d) => VALID_DAYS.includes(d));
+    const availabilityStr = cleanDays.join(',');
+
+    // Derive the education string so student-facing screens keep working.
+    // Format: "BSc {department}, {university} ({year})"
+    const educationStr = `${department.trim()}, ${university.trim()} (${year.trim()})`;
+
+    const bioStr        = typeof bio === 'string'        ? bio.trim()        : '';
+    const experienceStr = typeof experience === 'string' ? experience.trim() : '';
+
+    // ── Determine the new verification status ────────────────────
+    // If the tutor is currently rejected, saving the profile resets them to
+    // pending so the moderator reviews the updated submission.
+    // If already pending or approved, the status is left alone.
+
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      // 1. Fetch current verification status
+      const { rows: current } = await client.query(
+        'SELECT verification_status FROM tutor_profiles WHERE user_id = $1',
+        [req.user.id],
+      );
+
+      if (current.length === 0) {
+        await client.query('ROLLBACK');
+        return next(createError(404, 'NOT_FOUND', 'Tutor profile not found.'));
+      }
+
+      const currentStatus = current[0].verification_status;
+      // "rejected" → reset to "pending" and clear the rejection reason
+      const newStatus        = currentStatus === 'rejected' ? 'pending' : currentStatus;
+      const newRejection     = currentStatus === 'rejected' ? null : undefined; // see query below
+
+      // 2. Update users.name
+      await client.query(
+        'UPDATE users SET name = $1 WHERE id = $2',
+        [name.trim(), req.user.id],
+      );
+
+      // 3. Update tutor_profiles
+      await client.query(
+        `UPDATE tutor_profiles SET
+           bio                 = $1,
+           education           = $2,
+           experience          = $3,
+           subjects            = $4,
+           class_levels        = $5,
+           areas               = $6,
+           expected_salary     = $7,
+           availability        = $8,
+           university          = $9,
+           department          = $10,
+           study_year          = $11,
+           verification_status = $12,
+           rejection_reason    = $13
+         WHERE user_id = $14`,
+        [
+          bioStr,
+          educationStr,
+          experienceStr,
+          subjects,
+          classLevels,
+          areas,
+          salary,
+          availabilityStr,
+          university.trim(),
+          department.trim(),
+          year.trim(),
+          newStatus,
+          currentStatus === 'rejected' ? null : current[0].rejection_reason ?? null,
+          req.user.id,
+        ],
+      );
+
+      await client.query('COMMIT');
+
+      // 4. Re-read and return the updated profile
+      const { rows } = await client.query(
+        `SELECT
+           tp.user_id,
+           u.name,
+           tp.bio,
+           tp.education,
+           tp.experience,
+           tp.subjects,
+           tp.class_levels,
+           tp.areas,
+           tp.expected_salary,
+           tp.availability,
+           tp.verification_status,
+           tp.rejection_reason,
+           tp.university,
+           tp.department,
+           tp.study_year
+         FROM tutor_profiles tp
+         JOIN users u ON u.id = tp.user_id
+         WHERE tp.user_id = $1`,
+        [req.user.id],
+      );
+
+      return res.json(formatProfile(rows[0]));
+    } catch (err) {
+      await client.query('ROLLBACK');
+      return next(err);
+    } finally {
+      client.release();
+    }
+  },
+);
+
+// ── Helpers ───────────────────────────────────────────────────────
+
+/**
+ * Map a tuition_posts row (with guardian_name joined from users) into the
+ * camelCase shape the TuitionPost type expects.
+ *
+ * DB column       → client field
+ * class_level     → classLevel
+ * days_per_week   → daysPerWeek
+ * details         → description
+ * salary (NUMERIC)→ salary as Number
+ * users.name      → guardianName
+ * created_at      → createdAt (ISO string)
+ */
+function formatPost(row) {
+  return {
+    id:           row.id,
+    title:        row.title,
+    subject:      row.subject,
+    classLevel:   row.class_level,
+    area:         row.area,
+    salary:       Number(row.salary),
+    daysPerWeek:  row.days_per_week,
+    description:  row.details ?? '',
+    status:       row.status,
+    guardianName: row.guardian_name,
+    createdAt:    row.created_at instanceof Date
+                    ? row.created_at.toISOString()
+                    : row.created_at,
+  };
+}
+
+// ── GET /api/posts ────────────────────────────────────────────────
+// Returns open posts only, newest first.
+// Query params (all optional):
+//   search      – matches title, subject or area (case-insensitive)
+//   subject     – exact match
+//   classLevel  – exact match
+//   area        – exact match
+//   minSalary   – inclusive lower bound
+//   maxSalary   – inclusive upper bound
+//   page        – 1-based (default 1)
+//   limit       – rows per page (default 20, max 50)
+
+router.get(
+  '/posts',
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    try {
+      // ── Parse and validate pagination ─────────────────────────
+      const rawPage  = req.query.page  ?? '1';
+      const rawLimit = req.query.limit ?? '20';
+
+      const page  = parseInt(rawPage,  10);
+      const limit = parseInt(rawLimit, 10);
+
+      if (!Number.isFinite(page)  || page  < 1) {
+        return next(createError(400, 'VALIDATION_ERROR', 'page must be a positive integer.'));
+      }
+      if (!Number.isFinite(limit) || limit < 1) {
+        return next(createError(400, 'VALIDATION_ERROR', 'limit must be a positive integer.'));
+      }
+      if (limit > 50) {
+        return next(createError(400, 'VALIDATION_ERROR', 'limit must not exceed 50.'));
+      }
+
+      // ── Parse and validate salary filters ─────────────────────
+      let minSalary = undefined;
+      let maxSalary = undefined;
+
+      if (req.query.minSalary !== undefined) {
+        minSalary = Number(req.query.minSalary);
+        if (!Number.isFinite(minSalary) || minSalary < 0) {
+          return next(createError(400, 'VALIDATION_ERROR', 'minSalary must be a non-negative number.'));
+        }
+      }
+      if (req.query.maxSalary !== undefined) {
+        maxSalary = Number(req.query.maxSalary);
+        if (!Number.isFinite(maxSalary) || maxSalary < 0) {
+          return next(createError(400, 'VALIDATION_ERROR', 'maxSalary must be a non-negative number.'));
+        }
+      }
+      if (minSalary !== undefined && maxSalary !== undefined && minSalary > maxSalary) {
+        return next(createError(400, 'VALIDATION_ERROR', 'minSalary must not be greater than maxSalary.'));
+      }
+
+      // ── Build the WHERE clause dynamically ────────────────────
+      // We start with status = 'open' as the fixed condition, then push
+      // one clause and one value per active filter.
+      // $1 is always reserved for the fixed 'open' status value so the
+      // parameter indices stay predictable.
+
+      const conditions = [`tp.status = $1`];
+      const params     = ['open'];
+
+      // Helper: add a clause and its value, returning the new $N index.
+      function addParam(clause, value) {
+        params.push(value);
+        conditions.push(clause.replace('?', `$${params.length}`));
+      }
+
+      // search: title, subject or area contains the term (ILIKE = case-insensitive LIKE)
+      if (req.query.search && String(req.query.search).trim()) {
+        const term = `%${String(req.query.search).trim()}%`;
+        params.push(term);
+        const n = params.length;
+        // All three columns checked against the same value.
+        // We push only one parameter and reference it three times.
+        conditions.push(
+          `(tp.title ILIKE $${n} OR tp.subject ILIKE $${n} OR tp.area ILIKE $${n})`
+        );
+      }
+
+      if (req.query.subject) {
+        addParam(`tp.subject = ?`,     String(req.query.subject));
+      }
+      if (req.query.classLevel) {
+        addParam(`tp.class_level = ?`, String(req.query.classLevel));
+      }
+      if (req.query.area) {
+        addParam(`tp.area = ?`,        String(req.query.area));
+      }
+      if (minSalary !== undefined) {
+        addParam(`tp.salary >= ?`,     minSalary);
+      }
+      if (maxSalary !== undefined) {
+        addParam(`tp.salary <= ?`,     maxSalary);
+      }
+
+      const whereClause = conditions.join(' AND ');
+
+      // ── Count total matching rows (for the client's pagination UI) ──
+      const countResult = await pool.query(
+        `SELECT COUNT(*) AS total
+         FROM tuition_posts tp
+         WHERE ${whereClause}`,
+        params,
+      );
+      const total = parseInt(countResult.rows[0].total, 10);
+
+      // ── Fetch the requested page ──────────────────────────────
+      // OFFSET = (page - 1) * limit rows skipped.
+      const offset = (page - 1) * limit;
+      params.push(limit, offset);
+      const limitN  = params.length - 1;  // $N for LIMIT
+      const offsetN = params.length;      // $N for OFFSET
+
+      const { rows } = await pool.query(
+        `SELECT
+           tp.id,
+           tp.title,
+           tp.subject,
+           tp.class_level,
+           tp.area,
+           tp.salary,
+           tp.days_per_week,
+           tp.details,
+           tp.status,
+           tp.created_at,
+           u.name AS guardian_name
+         FROM tuition_posts tp
+         JOIN users u ON u.id = tp.student_id
+         WHERE ${whereClause}
+         ORDER BY tp.created_at DESC
+         LIMIT $${limitN} OFFSET $${offsetN}`,
+        params,
+      );
+
+      return res.json({ items: rows.map(formatPost), total });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── GET /api/posts/:id ────────────────────────────────────────────
+// Returns a single post by UUID.
+// 404 if the post does not exist OR its status is 'removed'.
+// Closed posts are returned — the tutor may have an application on them.
+
+router.get(
+  '/posts/:id',
+  validateId,
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT
+           tp.id,
+           tp.title,
+           tp.subject,
+           tp.class_level,
+           tp.area,
+           tp.salary,
+           tp.days_per_week,
+           tp.details,
+           tp.status,
+           tp.created_at,
+           u.name AS guardian_name
+         FROM tuition_posts tp
+         JOIN users u ON u.id = tp.student_id
+         WHERE tp.id = $1
+           AND tp.status != 'removed'`,
+        [req.params.id],
+      );
+
+      if (rows.length === 0) {
+        return next(createError(404, 'NOT_FOUND', 'Tuition post not found.'));
+      }
+
+      return res.json(formatPost(rows[0]));
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── Add more routes below (applications, documents, preferences) ──
 
 module.exports = router;
