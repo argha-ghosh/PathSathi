@@ -1,275 +1,209 @@
 // app/(student)/posts.tsx
-// Student's tuition posts + booking requests — segmented tabs.
+// My Posts — real API only:
+//   list      GET    /api/posts/mine            (applicantCount per post)
+//   create    POST   /api/posts                 (form incl. migration-100 fields)
+//   status    PATCH  /api/posts/:id/status      (open ⇄ closed, owner only)
+//   applicants GET    /api/posts/:id/applications
+//   decide    PATCH  /api/applications/:id/status (accept closes the post server-side)
+// Subjects and class levels come from useCategories; the area field is free
+// text because areas are not a managed category. The bookings tab and its
+// mock code are gone — booking was outside the approved scope.
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router, useFocusEffect } from 'expo-router';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { useAuth } from '../../../context/AuthContext';
-import {
-  createTuitionPost,
-  getMyPosts,
-  getApplicants,
-  updateApplicationStatus,
-  updatePostStatus,
-  getMyBookings,
-} from '../../../services/studentApi';
+import { useMyPosts } from '../../../hooks/useMyPosts';
+import { useCategories } from '../../../hooks/useCategories';
 import type {
-  StudentTuitionPost,
   StudentApplication,
-  BookingRequest,
+  StudentTuitionPost,
+  TutorGender,
+  TeachingMethod,
 } from '../../../types/student';
 import {
   Colors, Radius, Shadow, Spacing, TouchTarget, Typography,
 } from '../../../constants/theme';
 import { FormField } from '../../../components/student/FormField';
-import { formatSalary, timeAgo, getInitials } from '../../../utils/format';
-import { SUBJECTS, CLASS_LEVELS, AREAS } from '../../../mocks/options';
+import { getInitials, timeAgo } from '../../../utils/format';
 
-const TEACHING_METHODS = ['Home Tuition', 'Online', 'Both'] as const;
-const TUTOR_GENDERS = ['Male', 'Female', 'Any'] as const;
-const PREFERRED_TIMES = ['Morning (6am–12pm)', 'Afternoon (12pm–5pm)', 'Evening (5pm–9pm)', 'Flexible'] as const;
-
-type ActiveTab = 'posts' | 'bookings';
+const TUTOR_GENDERS: TutorGender[] = ['Any', 'Male', 'Female'];
+const TEACHING_METHODS: TeachingMethod[] = ['Home Tuition', 'Online', 'Both'];
+const PREFERRED_TIMES = ['Morning (6am-12pm)', 'Afternoon (12pm-5pm)', 'Evening (5pm-9pm)', 'Flexible'];
+const DAYS_PER_WEEK = ['1', '2', '3', '4', '5', '6', '7'];
 
 export default function MyPostsScreen() {
-  const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<ActiveTab>('posts');
+  const posts = useMyPosts();
+  const {
+    status, error, refetch,
+    creating, createError, clearCreateError, create,
+    posts: list, changingPostId, setPostStatus,
+    applicantsStatus, applicants, applicantsError, loadApplicants, closeApplicants,
+    decidingAppId, decideApplication,
+  } = posts;
 
-  // ── Posts state ──
-  const [posts, setPosts] = useState<StudentTuitionPost[]>([]);
-  const [postsLoading, setPostsLoading] = useState(true);
-  const [postsError, setPostsError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [selectedPost, setSelectedPost] = useState<StudentTuitionPost | null>(null);
-  const [applicants, setApplicants] = useState<StudentApplication[]>([]);
-  const [applicantsLoading, setApplicantsLoading] = useState(false);
+  const [applicantsPostId, setApplicantsPostId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
 
-  // ── Bookings state ──
-  const [bookings, setBookings] = useState<BookingRequest[]>([]);
-  const [bookingsLoading, setBookingsLoading] = useState(false);
+  const applicantsPost = applicantsPostId ? list.find((p) => p.id === applicantsPostId) ?? null : null;
 
-  const fetchPosts = useCallback(async () => {
-    if (!user) return;
-    setPostsLoading(true);
-    setPostsError(null);
-    try {
-      const data = await getMyPosts(user.id);
-      setPosts(data);
-    } catch (err) {
-      setPostsError(err instanceof Error ? err.message : 'Failed to load posts.');
-    } finally {
-      setPostsLoading(false);
-    }
-  }, [user]);
-
-  const fetchBookings = useCallback(async () => {
-    if (!user) return;
-    setBookingsLoading(true);
-    try {
-      const data = await getMyBookings(user.id);
-      setBookings(data);
-    } catch {
-      setBookings([]);
-    } finally {
-      setBookingsLoading(false);
-    }
-  }, [user]);
-
-  // Reload both when screen is focused
-  useFocusEffect(
-    useCallback(() => {
-      void fetchPosts();
-      void fetchBookings();
-    }, [fetchPosts, fetchBookings]),
-  );
-
-  async function handleViewApplicants(post: StudentTuitionPost) {
-    setSelectedPost(post);
-    setApplicantsLoading(true);
-    try {
-      const data = await getApplicants(post.id);
-      setApplicants(data);
-    } catch {
-      setApplicants([]);
-    } finally {
-      setApplicantsLoading(false);
-    }
+  async function handleRefresh() {
+    setRefreshing(true);
+    refetch();
+    setTimeout(() => setRefreshing(false), 600);
   }
 
-  async function handleUpdateStatus(appId: string, status: 'accepted' | 'rejected') {
-    try {
-      const updated = await updateApplicationStatus(appId, status);
-      setApplicants((prev) => prev.map((a) => (a.id === appId ? updated : a)));
-    } catch { /* silently fail */ }
+  // Closing/reopening a post changes who can apply — confirm first.
+  function confirmPostStatus(post: StudentTuitionPost, next: 'open' | 'closed') {
+    const verb = next === 'closed' ? 'Close' : 'Reopen';
+    Alert.alert(
+      `${verb} this post?`,
+      next === 'closed'
+        ? 'Tutors will no longer be able to apply to this requirement.'
+        : 'Tutors will be able to apply to this requirement again.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: verb,
+          style: next === 'closed' ? 'destructive' : 'default',
+          onPress: () => { void setPostStatus(post.id, next); },
+        },
+      ],
+    );
   }
 
-  async function handleClosePost(postId: string) {
-    try {
-      const updated = await updatePostStatus(postId, 'closed');
-      setPosts((prev) => prev.map((p) => (p.id === postId ? updated : p)));
-      if (selectedPost?.id === postId) setSelectedPost(updated);
-    } catch { /* silently fail */ }
+  // Accepting a tutor closes the post and rejects the other applicants,
+  // so it definitely needs a confirmation dialog.
+  function confirmDecide(app: StudentApplication, next: 'accepted' | 'rejected') {
+    const title = next === 'accepted'
+      ? `Accept ${app.tutor.name}?`
+      : `Reject ${app.tutor.name}?`;
+    const message = next === 'accepted'
+      ? 'Accepting this tutor closes your post and rejects your other pending applicants. This cannot be undone here.'
+      : 'The tutor will no longer be able to apply to this post.';
+    Alert.alert(title, message, [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: next === 'accepted' ? 'Accept' : 'Reject',
+        style: 'destructive',
+        onPress: () => { void decideApplication(app.id, next); },
+      },
+    ]);
+  }
+
+  function openApplicants(post: StudentTuitionPost) {
+    setApplicantsPostId(post.id);
+    void loadApplicants(post.id);
+  }
+
+  function closeApplicantsModal() {
+    closeApplicants();
+    setApplicantsPostId(null);
   }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       {/* Header */}
       <View style={styles.header}>
-        <Text style={styles.pageTitle}>My Activity</Text>
-        {activeTab === 'posts' && (
-          <Pressable style={styles.addBtn} onPress={() => setShowCreateModal(true)}>
-            <Ionicons name="add" size={22} color={Colors.textInverse} />
+        <Text style={styles.pageTitle}>My Posts</Text>
+        <Pressable
+          style={styles.addBtn}
+          onPress={() => { clearCreateError(); setShowCreateModal(true); }}
+          accessibilityRole="button"
+          accessibilityLabel="Create a new tuition post"
+        >
+          <Ionicons name="add" size={22} color={Colors.textInverse} />
+        </Pressable>
+      </View>
+
+      {status === 'loading' ? (
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={Colors.primary} />
+        </View>
+      ) : status === 'error' ? (
+        <View style={styles.center}>
+          <Ionicons name="alert-circle-outline" size={40} color={Colors.error} />
+          <Text style={styles.errorText}>{error}</Text>
+          <Pressable
+            style={styles.retryBtn}
+            onPress={refetch}
+            accessibilityRole="button"
+            accessibilityLabel="Retry loading your posts"
+          >
+            <Text style={styles.retryText}>Retry</Text>
           </Pressable>
-        )}
-      </View>
-
-      {/* Segmented tabs */}
-      <View style={styles.segmentRow}>
-        <Pressable
-          style={[styles.segBtn, activeTab === 'posts' && styles.segBtnActive]}
-          onPress={() => setActiveTab('posts')}
-        >
-          <Ionicons
-            name="document-text-outline"
-            size={15}
-            color={activeTab === 'posts' ? Colors.textInverse : Colors.textSecondary}
-          />
-          <Text style={[styles.segBtnText, activeTab === 'posts' && styles.segBtnTextActive]}>
-            My Posts
-          </Text>
-          {posts.length > 0 && (
-            <View style={[styles.badge, activeTab === 'posts' && styles.badgeActive]}>
-              <Text style={[styles.badgeText, activeTab === 'posts' && styles.badgeTextActive]}>
-                {posts.length}
-              </Text>
-            </View>
+        </View>
+      ) : list.length === 0 ? (
+        <View style={styles.center}>
+          <Ionicons name="document-text-outline" size={48} color={Colors.textTertiary} />
+          <Text style={styles.emptyText}>No posts yet</Text>
+          <Text style={styles.emptySubText}>Create a post to find the right tutor</Text>
+          <Pressable
+            style={styles.createBtn}
+            onPress={() => { clearCreateError(); setShowCreateModal(true); }}
+            accessibilityRole="button"
+            accessibilityLabel="Create post"
+          >
+            <Text style={styles.createBtnText}>Create Post</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <FlatList
+          data={list}
+          keyExtractor={(item) => item.id}
+          renderItem={({ item }) => (
+            <PostCard
+              post={item}
+              busy={changingPostId === item.id}
+              onViewApplicants={() => openApplicants(item)}
+              onToggleStatus={() => confirmPostStatus(item, item.status === 'open' ? 'closed' : 'open')}
+            />
           )}
-        </Pressable>
-        <Pressable
-          style={[styles.segBtn, activeTab === 'bookings' && styles.segBtnActive]}
-          onPress={() => setActiveTab('bookings')}
-        >
-          <Ionicons
-            name="calendar-outline"
-            size={15}
-            color={activeTab === 'bookings' ? Colors.textInverse : Colors.textSecondary}
-          />
-          <Text style={[styles.segBtnText, activeTab === 'bookings' && styles.segBtnTextActive]}>
-            Booking Requests
-          </Text>
-          {bookings.length > 0 && (
-            <View style={[styles.badge, activeTab === 'bookings' && styles.badgeActive]}>
-              <Text style={[styles.badgeText, activeTab === 'bookings' && styles.badgeTextActive]}>
-                {bookings.length}
-              </Text>
-            </View>
+          contentContainerStyle={styles.list}
+          showsVerticalScrollIndicator={false}
+          refreshControl={(
+            <RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={Colors.primary} />
           )}
-        </Pressable>
-      </View>
-
-      {/* ── Posts Tab ── */}
-      {activeTab === 'posts' && (
-        postsLoading ? (
-          <View style={styles.center}>
-            <ActivityIndicator size="large" color={Colors.primary} />
-          </View>
-        ) : postsError ? (
-          <View style={styles.center}>
-            <Text style={styles.errorText}>{postsError}</Text>
-            <Pressable style={styles.retryBtn} onPress={fetchPosts}>
-              <Text style={styles.retryText}>Retry</Text>
-            </Pressable>
-          </View>
-        ) : posts.length === 0 ? (
-          <View style={styles.center}>
-            <Ionicons name="document-text-outline" size={48} color={Colors.textTertiary} />
-            <Text style={styles.emptyText}>No posts yet</Text>
-            <Text style={styles.emptySubText}>Create a post to find the right tutor</Text>
-            <Pressable style={styles.createBtn} onPress={() => setShowCreateModal(true)}>
-              <Text style={styles.createBtnText}>Create Post</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <FlatList
-            data={posts}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <PostCard
-                post={item}
-                onViewApplicants={() => handleViewApplicants(item)}
-                onClose={() => handleClosePost(item.id)}
-              />
-            )}
-            contentContainerStyle={styles.list}
-            showsVerticalScrollIndicator={false}
-          />
-        )
-      )}
-
-      {/* ── Bookings Tab ── */}
-      {activeTab === 'bookings' && (
-        bookingsLoading ? (
-          <View style={styles.center}>
-            <ActivityIndicator size="large" color={Colors.primary} />
-          </View>
-        ) : bookings.length === 0 ? (
-          <View style={styles.center}>
-            <Ionicons name="calendar-outline" size={48} color={Colors.textTertiary} />
-            <Text style={styles.emptyText}>No booking requests</Text>
-            <Text style={styles.emptySubText}>
-              Book a tutor from their profile to see requests here
-            </Text>
-            <Pressable
-              style={styles.createBtn}
-              onPress={() => router.push('/(student)/(tabs)/home' as never)}
-            >
-              <Text style={styles.createBtnText}>Find Tutors</Text>
-            </Pressable>
-          </View>
-        ) : (
-          <FlatList
-            data={bookings}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => <BookingCard booking={item} />}
-            contentContainerStyle={styles.list}
-            showsVerticalScrollIndicator={false}
-          />
-        )
+        />
       )}
 
       {/* Create Post Modal */}
       <CreatePostModal
         visible={showCreateModal}
-        studentId={user?.id ?? ''}
-        studentName={user?.name ?? ''}
+        creating={creating}
+        createError={createError}
         onClose={() => setShowCreateModal(false)}
-        onCreated={(post) => {
-          setPosts((prev) => [post, ...prev]);
-          setShowCreateModal(false);
-        }}
+        onCreated={() => setShowCreateModal(false)}
+        create={create}
       />
 
       {/* Applicants Modal */}
-      {selectedPost && (
+      {applicantsPost && (
         <ApplicantsModal
-          visible
-          post={selectedPost}
+          post={applicantsPost}
           applicants={applicants}
-          loading={applicantsLoading}
-          onClose={() => setSelectedPost(null)}
-          onUpdateStatus={handleUpdateStatus}
+          status={applicantsStatus}
+          error={applicantsError}
+          decidingAppId={decidingAppId}
+          onClose={closeApplicantsModal}
+          onRetry={() => applicantsPostId && void loadApplicants(applicantsPostId)}
+          onDecide={confirmDecide}
         />
       )}
     </SafeAreaView>
@@ -281,19 +215,17 @@ export default function MyPostsScreen() {
 // ---------------------------------------------------------------------------
 
 function PostCard({
-  post,
-  onViewApplicants,
-  onClose,
+  post, busy, onViewApplicants, onToggleStatus,
 }: {
   post: StudentTuitionPost;
+  busy: boolean;
   onViewApplicants: () => void;
-  onClose: () => void;
+  onToggleStatus: () => void;
 }) {
-  const statusColor = post.status === 'open'
-    ? Colors.accepted
-    : post.status === 'filled'
-    ? Colors.primary
-    : Colors.textTertiary;
+  const statusColor = post.status === 'open' ? Colors.accepted : Colors.textTertiary;
+  const salaryRange = post.maxSalary !== null && post.maxSalary > post.minSalary
+    ? `৳${post.minSalary.toLocaleString()} – ৳${post.maxSalary.toLocaleString()} / month`
+    : `৳${post.minSalary.toLocaleString()} / month`;
 
   return (
     <View style={cardStyles.card}>
@@ -310,27 +242,41 @@ function PostCard({
         <MetaChip icon="book-outline" label={post.subject} />
         <MetaChip icon="school-outline" label={post.classLevel} />
         <MetaChip icon="location-outline" label={post.area} />
+        {post.teachingMethod ? <MetaChip icon="desktop-outline" label={post.teachingMethod} /> : null}
       </View>
 
       <View style={cardStyles.salaryRow}>
         <Ionicons name="cash-outline" size={14} color={Colors.textTertiary} />
-        <Text style={cardStyles.salaryText}>
-          ৳{post.minSalary.toLocaleString()} – ৳{post.maxSalary.toLocaleString()} / month
-        </Text>
+        <Text style={cardStyles.salaryText}>{salaryRange}</Text>
       </View>
 
       <View style={cardStyles.actions}>
-        <Pressable style={cardStyles.viewBtn} onPress={onViewApplicants}>
+        <Pressable
+          style={cardStyles.viewBtn}
+          onPress={onViewApplicants}
+          accessibilityRole="button"
+          accessibilityLabel={`View applicants for ${post.title}`}
+        >
           <Ionicons name="people-outline" size={16} color={Colors.primary} />
           <Text style={cardStyles.viewBtnText}>
             {post.applicantCount} Applicant{post.applicantCount !== 1 ? 's' : ''}
           </Text>
         </Pressable>
-        {post.status === 'open' && (
-          <Pressable style={cardStyles.closeBtn} onPress={onClose}>
-            <Text style={cardStyles.closeBtnText}>Close Post</Text>
-          </Pressable>
-        )}
+        <Pressable
+          style={cardStyles.closeBtn}
+          onPress={onToggleStatus}
+          disabled={busy}
+          accessibilityRole="button"
+          accessibilityLabel={post.status === 'open' ? 'Close this post' : 'Reopen this post'}
+        >
+          {busy ? (
+            <ActivityIndicator size="small" color={Colors.rejected} />
+          ) : (
+            <Text style={cardStyles.closeBtnText}>
+              {post.status === 'open' ? 'Close Post' : 'Reopen Post'}
+            </Text>
+          )}
+        </Pressable>
       </View>
     </View>
   );
@@ -346,114 +292,48 @@ function MetaChip({ icon, label }: { icon: React.ComponentProps<typeof Ionicons>
 }
 
 // ---------------------------------------------------------------------------
-// BookingCard
-// ---------------------------------------------------------------------------
-
-function BookingCard({ booking }: { booking: BookingRequest }) {
-  const statusColors: Record<string, { bg: string; text: string; border: string }> = {
-    pending:   { bg: Colors.pendingSurface,   text: Colors.pending,   border: Colors.pendingBorder },
-    confirmed: { bg: Colors.acceptedSurface,  text: Colors.accepted,  border: Colors.acceptedBorder },
-    cancelled: { bg: Colors.rejectedSurface,  text: Colors.rejected,  border: Colors.rejectedBorder },
-  };
-  const sc = statusColors[booking.status] ?? statusColors.pending;
-
-  return (
-    <View style={bkStyles.card}>
-      {/* Tutor row */}
-      <View style={bkStyles.tutorRow}>
-        <View style={bkStyles.avatar}>
-          <Text style={bkStyles.avatarText}>{getInitials(booking.tutor.name)}</Text>
-        </View>
-        <View style={{ flex: 1 }}>
-          <Text style={bkStyles.tutorName}>{booking.tutor.name}</Text>
-          <Text style={bkStyles.tutorUni} numberOfLines={1}>{booking.tutor.university}</Text>
-        </View>
-        <View style={[bkStyles.statusBadge, { backgroundColor: sc.bg, borderColor: sc.border }]}>
-          <Text style={[bkStyles.statusText, { color: sc.text }]}>
-            {booking.status.charAt(0).toUpperCase() + booking.status.slice(1)}
-          </Text>
-        </View>
-      </View>
-
-      {/* Details */}
-      <View style={bkStyles.detailsGrid}>
-        <DetailItem icon="laptop-outline"   label="Method"    value={booking.teachingMethod} />
-        <DetailItem icon="calendar-outline" label="Days/week" value={`${booking.daysPerWeek} days`} />
-        <DetailItem icon="time-outline"     label="Time"      value={booking.preferredTime} />
-        <DetailItem icon="cash-outline"     label="Salary"    value={formatSalary(booking.tutor.expectedSalary)} />
-      </View>
-
-      {/* Message */}
-      <View style={bkStyles.messageBox}>
-        <Text style={bkStyles.messageLabel}>Your message</Text>
-        <Text style={bkStyles.messageText}>{booking.message}</Text>
-      </View>
-
-      {/* Footer */}
-      <View style={bkStyles.footer}>
-        <Ionicons name="time-outline" size={12} color={Colors.textTertiary} />
-        <Text style={bkStyles.footerText}>{timeAgo(booking.createdAt)}</Text>
-        <Pressable
-          style={bkStyles.profileBtn}
-          onPress={() => router.push(`/(student)/tutor/${booking.tutorId}` as never)}
-        >
-          <Text style={bkStyles.profileBtnText}>View Profile</Text>
-        </Pressable>
-      </View>
-    </View>
-  );
-}
-
-function DetailItem({
-  icon, label, value,
-}: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
-  label: string;
-  value: string;
-}) {
-  return (
-    <View style={bkStyles.detailItem}>
-      <Ionicons name={icon} size={13} color={Colors.primary} />
-      <View>
-        <Text style={bkStyles.detailLabel}>{label}</Text>
-        <Text style={bkStyles.detailValue}>{value}</Text>
-      </View>
-    </View>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // ApplicantsModal
 // ---------------------------------------------------------------------------
 
 function ApplicantsModal({
-  visible, post, applicants, loading, onClose, onUpdateStatus,
+  post, applicants, status, error, decidingAppId, onClose, onRetry, onDecide,
 }: {
-  visible: boolean;
   post: StudentTuitionPost;
   applicants: StudentApplication[];
-  loading: boolean;
+  status: 'idle' | 'loading' | 'success' | 'error';
+  error: string | null;
+  decidingAppId: string | null;
   onClose: () => void;
-  onUpdateStatus: (appId: string, status: 'accepted' | 'rejected') => void;
+  onRetry: () => void;
+  onDecide: (app: StudentApplication, next: 'accepted' | 'rejected') => void;
 }) {
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+    <Modal visible animationType="slide" presentationStyle="pageSheet">
       <SafeAreaView style={modalStyles.safe} edges={['top', 'bottom']}>
         <View style={modalStyles.header}>
           <Text style={modalStyles.title} numberOfLines={1}>{post.title}</Text>
-          <Pressable onPress={onClose} style={modalStyles.closeBtn}>
+          <Pressable onPress={onClose} style={modalStyles.closeBtn} accessibilityLabel="Close applicants" accessibilityRole="button">
             <Ionicons name="close" size={24} color={Colors.textPrimary} />
           </Pressable>
         </View>
 
-        {loading ? (
+        {status === 'loading' ? (
           <View style={styles.center}>
             <ActivityIndicator size="large" color={Colors.primary} />
+          </View>
+        ) : status === 'error' ? (
+          <View style={styles.center}>
+            <Ionicons name="alert-circle-outline" size={40} color={Colors.error} />
+            <Text style={styles.errorText}>{error}</Text>
+            <Pressable style={styles.retryBtn} onPress={onRetry} accessibilityRole="button" accessibilityLabel="Retry loading applicants">
+              <Text style={styles.retryText}>Retry</Text>
+            </Pressable>
           </View>
         ) : applicants.length === 0 ? (
           <View style={styles.center}>
             <Ionicons name="people-outline" size={48} color={Colors.textTertiary} />
             <Text style={styles.emptyText}>No applications yet</Text>
+            <Text style={styles.emptySubText}>Tutors who apply to this post appear here</Text>
           </View>
         ) : (
           <ScrollView contentContainerStyle={modalStyles.scroll}>
@@ -461,13 +341,19 @@ function ApplicantsModal({
               <View key={app.id} style={modalStyles.appCard}>
                 <View style={modalStyles.appHeader}>
                   <View style={modalStyles.avatar}>
-                    <Text style={modalStyles.avatarText}>
-                      {app.tutor.name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase()}
-                    </Text>
+                    <Text style={modalStyles.avatarText}>{getInitials(app.tutor.name)}</Text>
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={modalStyles.tutorName}>{app.tutor.name}</Text>
-                    <Text style={modalStyles.tutorUni} numberOfLines={1}>{app.tutor.university}</Text>
+                    <Pressable
+                      onPress={() => router.push(`/(student)/tutor/${app.tutorId}` as never)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`View profile of ${app.tutor.name}`}
+                    >
+                      <Text style={modalStyles.tutorName}>{app.tutor.name}</Text>
+                    </Pressable>
+                    <Text style={modalStyles.tutorUni} numberOfLines={1}>
+                      {app.tutor.university || app.tutor.education || 'Tutor'}
+                    </Text>
                   </View>
                   <View style={[
                     modalStyles.statusBadge,
@@ -497,23 +383,23 @@ function ApplicantsModal({
                   <View style={modalStyles.actionRow}>
                     <Pressable
                       style={modalStyles.acceptBtn}
-                      onPress={() => onUpdateStatus(app.id, 'accepted')}
+                      onPress={() => onDecide(app, 'accepted')}
+                      disabled={decidingAppId === app.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Accept ${app.tutor.name}`}
                     >
                       <Ionicons name="checkmark" size={16} color={Colors.textInverse} />
                       <Text style={modalStyles.acceptBtnText}>Accept</Text>
                     </Pressable>
                     <Pressable
                       style={modalStyles.rejectBtn}
-                      onPress={() => onUpdateStatus(app.id, 'rejected')}
+                      onPress={() => onDecide(app, 'rejected')}
+                      disabled={decidingAppId === app.id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Reject ${app.tutor.name}`}
                     >
                       <Ionicons name="close" size={16} color={Colors.rejected} />
                       <Text style={modalStyles.rejectBtnText}>Reject</Text>
-                    </Pressable>
-                    <Pressable
-                      style={modalStyles.viewProfileBtn}
-                      onPress={() => router.push(`/(student)/tutor/${app.tutorId}` as never)}
-                    >
-                      <Text style={modalStyles.viewProfileText}>View Profile</Text>
                     </Pressable>
                   </View>
                 )}
@@ -535,41 +421,42 @@ interface CreatePostForm {
   subject: string;
   classLevel: string;
   numberOfStudents: string;
-  tutorGender: string;
-  teachingMethod: string;
   daysPerWeek: string;
-  preferredTime: string;
   area: string;
+  division: string;
+  district: string;
   minSalary: string;
   maxSalary: string;
   description: string;
 }
 
+const EMPTY_FORM: CreatePostForm = {
+  title: '',
+  subject: '',
+  classLevel: '',
+  numberOfStudents: '1',
+  daysPerWeek: '3',
+  area: '',
+  division: '',
+  district: '',
+  minSalary: '',
+  maxSalary: '',
+  description: '',
+};
+
 function CreatePostModal({
-  visible, studentId, studentName, onClose, onCreated,
+  visible, creating, createError, onClose, onCreated, create,
 }: {
   visible: boolean;
-  studentId: string;
-  studentName: string;
+  creating: boolean;
+  createError: string | null;
   onClose: () => void;
-  onCreated: (post: StudentTuitionPost) => void;
+  onCreated: () => void;
+  create: (payload: import('../../../types/student').CreatePostPayload) => Promise<StudentTuitionPost | null>;
 }) {
-  const [form, setForm] = useState<CreatePostForm>({
-    title: '',
-    subject: SUBJECTS[0],
-    classLevel: CLASS_LEVELS[0],
-    numberOfStudents: '1',
-    tutorGender: 'Any',
-    teachingMethod: 'Home Tuition',
-    daysPerWeek: '3',
-    preferredTime: PREFERRED_TIMES[0],
-    area: AREAS[0],
-    minSalary: '',
-    maxSalary: '',
-    description: '',
-  });
+  const { subjects, classLevels, loading: categoriesLoading, error: categoriesError, retry: retryCategories } = useCategories();
+  const [form, setForm] = useState<CreatePostForm>(EMPTY_FORM);
   const [errors, setErrors] = useState<Partial<CreatePostForm>>({});
-  const [submitting, setSubmitting] = useState(false);
 
   function set(key: keyof CreatePostForm, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -579,9 +466,14 @@ function CreatePostModal({
   function validate(): boolean {
     const e: Partial<CreatePostForm> = {};
     if (!form.title.trim() || form.title.trim().length < 5) e.title = 'Title must be at least 5 characters.';
-    if (!form.minSalary || isNaN(Number(form.minSalary)) || Number(form.minSalary) <= 0) e.minSalary = 'Enter a valid minimum salary.';
-    if (!form.maxSalary || isNaN(Number(form.maxSalary)) || Number(form.maxSalary) <= 0) e.maxSalary = 'Enter a valid maximum salary.';
-    if (Number(form.minSalary) > Number(form.maxSalary)) e.maxSalary = 'Max salary must be ≥ min salary.';
+    if (!form.subject) e.subject = 'Choose a subject.';
+    if (!form.classLevel) e.classLevel = 'Choose a class level.';
+    if (!form.area.trim()) e.area = 'Enter the tuition area.';
+    const min = Number(form.minSalary);
+    const max = Number(form.maxSalary);
+    if (!form.minSalary || !Number.isFinite(min) || min <= 0) e.minSalary = 'Enter a valid minimum salary.';
+    if (!form.maxSalary || !Number.isFinite(max) || max <= 0) e.maxSalary = 'Enter a valid maximum salary.';
+    if (Number.isFinite(min) && Number.isFinite(max) && max < min) e.maxSalary = 'Max salary must be at least the min salary.';
     if (!form.description.trim() || form.description.trim().length < 20) e.description = 'Description must be at least 20 characters.';
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -589,99 +481,176 @@ function CreatePostModal({
 
   async function handleCreate() {
     if (!validate()) return;
-    setSubmitting(true);
-    try {
-      const post = await createTuitionPost({
-        studentId,
-        studentName,
-        title: form.title.trim(),
-        subject: form.subject,
-        classLevel: form.classLevel,
-        numberOfStudents: parseInt(form.numberOfStudents) || 1,
-        tutorGender: form.tutorGender as 'Male' | 'Female' | 'Any',
-        teachingMethod: form.teachingMethod as 'Home Tuition' | 'Online' | 'Both',
-        daysPerWeek: parseInt(form.daysPerWeek) || 3,
-        preferredTime: form.preferredTime,
-        division: 'Dhaka',
-        district: 'Dhaka',
-        area: form.area,
-        minSalary: parseInt(form.minSalary),
-        maxSalary: parseInt(form.maxSalary),
-        description: form.description.trim(),
-        status: 'open',
-      });
-      onCreated(post);
-    } catch {
-      // silently fail in mock
-    } finally {
-      setSubmitting(false);
+    const created = await create({
+      title: form.title.trim(),
+      subject: form.subject,
+      classLevel: form.classLevel,
+      area: form.area.trim(),
+      daysPerWeek: parseInt(form.daysPerWeek, 10),
+      minSalary: Number(form.minSalary),
+      maxSalary: Number(form.maxSalary),
+      description: form.description.trim(),
+      numberOfStudents: parseInt(form.numberOfStudents, 10) || undefined,
+      tutorGender: selectedGender,
+      teachingMethod: selectedMethod,
+      preferredTime: selectedTime || undefined,
+      division: form.division.trim() || undefined,
+      district: form.district.trim() || undefined,
+    });
+    if (created) {
+      setForm(EMPTY_FORM);
+      setErrors({});
+      onCreated();
     }
   }
+
+  const [selectedGender, setSelectedGender] = useState<TutorGender>('Any');
+  const [selectedMethod, setSelectedMethod] = useState<TeachingMethod>('Home Tuition');
+  const [selectedTime, setSelectedTime] = useState<string>(PREFERRED_TIMES[2]);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
       <SafeAreaView style={modalStyles.safe} edges={['top', 'bottom']}>
         <View style={modalStyles.header}>
           <Text style={modalStyles.title}>Post a Requirement</Text>
-          <Pressable onPress={onClose} style={modalStyles.closeBtn}>
+          <Pressable onPress={onClose} style={modalStyles.closeBtn} accessibilityLabel="Close the form" accessibilityRole="button">
             <Ionicons name="close" size={24} color={Colors.textPrimary} />
           </Pressable>
         </View>
 
-        <ScrollView contentContainerStyle={modalStyles.scroll} keyboardShouldPersistTaps="handled">
-          <FormField label="Post Title" value={form.title} onChangeText={(t) => set('title', t)}
-            placeholder="e.g. Need Math Tutor for SSC" error={errors.title} />
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={40}
+        >
+          <ScrollView contentContainerStyle={modalStyles.scroll} keyboardShouldPersistTaps="handled">
+            <FormField
+              label="Post Title"
+              value={form.title}
+              onChangeText={(t) => set('title', t)}
+              placeholder="e.g. Need Math Tutor for SSC"
+              error={errors.title}
+            />
 
-          <PickerRow label="Subject" options={SUBJECTS} value={form.subject} onChange={(v) => set('subject', v)} />
-          <PickerRow label="Class Level" options={CLASS_LEVELS} value={form.classLevel} onChange={(v) => set('classLevel', v)} />
-          <PickerRow label="Tutor Gender" options={[...TUTOR_GENDERS]} value={form.tutorGender} onChange={(v) => set('tutorGender', v)} />
-          <PickerRow label="Teaching Method" options={[...TEACHING_METHODS]} value={form.teachingMethod} onChange={(v) => set('teachingMethod', v)} />
-          <PickerRow label="Preferred Time" options={[...PREFERRED_TIMES]} value={form.preferredTime} onChange={(v) => set('preferredTime', v)} />
-          <PickerRow label="Area" options={AREAS} value={form.area} onChange={(v) => set('area', v)} />
+            {categoriesError ? (
+              <View style={pickerStyles.errorRow}>
+                <Text style={pickerStyles.errorText} numberOfLines={1}>Could not load subjects and class levels.</Text>
+                <Pressable onPress={retryCategories} accessibilityRole="button" accessibilityLabel="Retry loading form options">
+                  <Text style={pickerStyles.retryText}>Retry</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <>
+                <PickerRow
+                  label="Subject"
+                  options={subjects}
+                  loading={categoriesLoading}
+                  value={form.subject}
+                  onChange={(v) => set('subject', v)}
+                />
+                <PickerRow
+                  label="Class Level"
+                  options={classLevels}
+                  loading={categoriesLoading}
+                  value={form.classLevel}
+                  onChange={(v) => set('classLevel', v)}
+                />
+              </>
+            )}
 
-          <FormField label="Min Salary (BDT/month)" value={form.minSalary} onChangeText={(t) => set('minSalary', t)}
-            placeholder="e.g. 4000" keyboardType="numeric" error={errors.minSalary} />
-          <FormField label="Max Salary (BDT/month)" value={form.maxSalary} onChangeText={(t) => set('maxSalary', t)}
-            placeholder="e.g. 7000" keyboardType="numeric" error={errors.maxSalary} />
+            <PickerRow label="Tutor Gender" options={TUTOR_GENDERS} value={selectedGender} onChange={setSelectedGender} />
+            <PickerRow label="Teaching Method" options={TEACHING_METHODS} value={selectedMethod} onChange={setSelectedMethod} />
+            <PickerRow label="Preferred Time" options={PREFERRED_TIMES} value={selectedTime} onChange={setSelectedTime} />
+            <PickerRow label="Days per Week" options={DAYS_PER_WEEK} value={form.daysPerWeek} onChange={(v) => set('daysPerWeek', v)} />
 
-          <FormField label="Description" value={form.description} onChangeText={(t) => set('description', t)}
-            placeholder="Describe your requirements in detail..." multiline numberOfLines={4} error={errors.description} />
+            <FormField label="Area" value={form.area} onChangeText={(t) => set('area', t)} placeholder="e.g. Dhanmondi" error={errors.area} />
+            <FormField label="Division (optional)" value={form.division} onChangeText={(t) => set('division', t)} placeholder="e.g. Dhaka" />
+            <FormField label="District (optional)" value={form.district} onChangeText={(t) => set('district', t)} placeholder="e.g. Dhaka" />
+            <FormField
+              label="Number of Students"
+              value={form.numberOfStudents}
+              onChangeText={(t) => set('numberOfStudents', t)}
+              keyboardType="numeric"
+              placeholder="e.g. 2"
+            />
+            <FormField
+              label="Min Salary (BDT/month)"
+              value={form.minSalary}
+              onChangeText={(t) => set('minSalary', t)}
+              keyboardType="numeric"
+              placeholder="e.g. 4000"
+              error={errors.minSalary}
+            />
+            <FormField
+              label="Max Salary (BDT/month)"
+              value={form.maxSalary}
+              onChangeText={(t) => set('maxSalary', t)}
+              keyboardType="numeric"
+              placeholder="e.g. 7000"
+              error={errors.maxSalary}
+            />
+            <FormField
+              label="Description"
+              value={form.description}
+              onChangeText={(t) => set('description', t)}
+              placeholder="Describe your requirements in detail..."
+              multiline
+              numberOfLines={4}
+              error={errors.description}
+            />
 
-          <Pressable style={[createStyles.submitBtn, submitting && { opacity: 0.7 }]} onPress={handleCreate} disabled={submitting}>
-            {submitting
-              ? <ActivityIndicator size="small" color={Colors.textInverse} />
-              : <Text style={createStyles.submitBtnText}>Post Requirement</Text>}
-          </Pressable>
-        </ScrollView>
+            {createError ? <Text style={createStyles.errorBanner}>{createError}</Text> : null}
+
+            <Pressable
+              style={[createStyles.submitBtn, creating && { opacity: 0.7 }]}
+              onPress={handleCreate}
+              disabled={creating}
+              accessibilityRole="button"
+              accessibilityLabel="Submit the tuition requirement"
+            >
+              {creating
+                ? <ActivityIndicator size="small" color={Colors.textInverse} />
+                : <Text style={createStyles.submitBtnText}>Post Requirement</Text>}
+            </Pressable>
+          </ScrollView>
+        </KeyboardAvoidingView>
       </SafeAreaView>
     </Modal>
   );
 }
 
-function PickerRow({
-  label, options, value, onChange,
+function PickerRow<T extends string>({
+  label, options, loading, value, onChange,
 }: {
   label: string;
-  options: string[];
-  value: string;
-  onChange: (v: string) => void;
+  options: readonly T[];
+  loading?: boolean;
+  value: T;
+  onChange: (v: T) => void;
 }) {
   return (
     <View style={pickerStyles.wrapper}>
       <Text style={pickerStyles.label}>{label}</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={pickerStyles.row}>
-        {options.map((opt) => (
-          <Pressable
-            key={opt}
-            style={[pickerStyles.chip, value === opt && pickerStyles.chipActive]}
-            onPress={() => onChange(opt)}
-          >
-            <Text style={[pickerStyles.chipText, value === opt && pickerStyles.chipTextActive]}>
-              {opt}
-            </Text>
-          </Pressable>
-        ))}
-      </ScrollView>
+      {loading ? (
+        <ActivityIndicator size="small" color={Colors.primary} />
+      ) : (
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={pickerStyles.row}>
+          {options.map((opt) => (
+            <Pressable
+              key={opt}
+              style={[pickerStyles.chip, value === opt && pickerStyles.chipActive]}
+              onPress={() => onChange(opt)}
+              accessibilityRole="button"
+              accessibilityLabel={`${label}: ${opt}`}
+              accessibilityState={{ selected: value === opt }}
+            >
+              <Text style={[pickerStyles.chipText, value === opt && pickerStyles.chipTextActive]}>
+                {opt}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
     </View>
   );
 }
@@ -709,54 +678,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  // Segment tabs
-  segmentRow: {
-    flexDirection: 'row',
-    marginHorizontal: Spacing.base,
-    marginBottom: Spacing.md,
-    backgroundColor: Colors.border,
-    borderRadius: Radius.lg,
-    padding: 3,
-    gap: 3,
-  },
-  segBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.xs,
-    paddingVertical: 9,
-    borderRadius: Radius.md,
-  },
-  segBtnActive: {
-    backgroundColor: Colors.primary,
-    ...Shadow.sm,
-  },
-  segBtnText: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.semiBold,
-    color: Colors.textSecondary,
-  },
-  segBtnTextActive: { color: Colors.textInverse },
-  badge: {
-    minWidth: 18,
-    height: 18,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primarySurface,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-  },
-  badgeActive: { backgroundColor: 'rgba(255,255,255,0.25)' },
-  badgeText: { fontSize: 10, fontWeight: Typography.bold, color: Colors.primary },
-  badgeTextActive: { color: Colors.textInverse },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md },
+  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, padding: Spacing.base },
   errorText: { fontSize: Typography.base, color: Colors.error, textAlign: 'center' },
-  retryBtn: { paddingHorizontal: Spacing.xl, paddingVertical: Spacing.sm, backgroundColor: Colors.primary, borderRadius: Radius.lg },
+  retryBtn: {
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.sm,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.lg,
+  },
   retryText: { fontSize: Typography.base, color: Colors.textInverse, fontWeight: Typography.semiBold },
   emptyText: { fontSize: Typography.lg, fontWeight: Typography.semiBold, color: Colors.textPrimary },
-  emptySubText: { fontSize: Typography.base, color: Colors.textSecondary, textAlign: 'center' },
-  createBtn: { paddingHorizontal: Spacing.xl, paddingVertical: Spacing.md, backgroundColor: Colors.primary, borderRadius: Radius.lg },
+  emptySubText: {
+    fontSize: Typography.base,
+    color: Colors.textSecondary,
+    textAlign: 'center',
+  },
+  createBtn: {
+    paddingHorizontal: Spacing.xl,
+    paddingVertical: Spacing.md,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.lg,
+  },
   createBtnText: { fontSize: Typography.base, color: Colors.textInverse, fontWeight: Typography.semiBold },
   list: { paddingHorizontal: Spacing.base, paddingBottom: Spacing['3xl'] },
 });
@@ -778,40 +720,41 @@ const cardStyles = StyleSheet.create({
   statusText: { fontSize: Typography.xs, fontWeight: Typography.semiBold },
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
   salaryRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  salaryText: { fontSize: Typography.sm, color: Colors.textSecondary },
-  actions: { flexDirection: 'row', gap: Spacing.sm },
+  salaryText: { fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: Spacing.sm },
   viewBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.xs,
-    height: 36,
-    borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
+    gap: 6,
+    borderWidth: 1,
+    borderColor: Colors.primaryLight,
+    backgroundColor: Colors.primarySurface,
+    borderRadius: Radius.lg,
+    paddingVertical: Spacing.sm,
   },
-  viewBtnText: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: Colors.primary },
+  viewBtnText: { fontSize: Typography.sm, color: Colors.primary, fontWeight: Typography.semiBold },
   closeBtn: {
     paddingHorizontal: Spacing.md,
-    height: 36,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.rejectedSurface,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingVertical: Spacing.sm,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.rejectedBorder,
+    backgroundColor: Colors.surface,
   },
-  closeBtnText: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: Colors.rejected },
+  closeBtnText: { fontSize: Typography.sm, color: Colors.rejected, fontWeight: Typography.semiBold },
 });
 
 const chipStyles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     backgroundColor: Colors.background,
     borderRadius: Radius.full,
     paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: 3,
     borderWidth: 1,
     borderColor: Colors.border,
   },
@@ -853,11 +796,11 @@ const modalStyles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: { fontSize: Typography.sm, fontWeight: Typography.bold, color: Colors.primary },
-  tutorName: { fontSize: Typography.base, fontWeight: Typography.semiBold, color: Colors.textPrimary },
-  tutorUni: { fontSize: Typography.xs, color: Colors.textSecondary },
+  tutorName: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.textPrimary },
+  tutorUni: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 1 },
   statusBadge: { borderRadius: Radius.full, paddingHorizontal: Spacing.sm, paddingVertical: 3 },
   statusText: { fontSize: Typography.xs, fontWeight: Typography.semiBold },
-  message: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: Typography.sm * 1.6 },
+  message: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: Typography.sm * 1.5 },
   time: { fontSize: Typography.xs, color: Colors.textTertiary },
   actionRow: { flexDirection: 'row', gap: Spacing.sm },
   acceptBtn: {
@@ -865,53 +808,31 @@ const modalStyles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.xs,
-    height: 36,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.accepted,
+    gap: 6,
+    height: TouchTarget,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.lg,
   },
-  acceptBtnText: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: Colors.textInverse },
+  acceptBtnText: { fontSize: Typography.sm, color: Colors.textInverse, fontWeight: Typography.semiBold },
   rejectBtn: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.xs,
-    height: 36,
-    borderRadius: Radius.md,
-    backgroundColor: Colors.rejectedSurface,
+    gap: 6,
+    height: TouchTarget,
     borderWidth: 1,
     borderColor: Colors.rejectedBorder,
-  },
-  rejectBtnText: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: Colors.rejected },
-  viewProfileBtn: {
-    paddingHorizontal: Spacing.md,
-    height: 36,
-    borderRadius: Radius.md,
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  viewProfileText: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.primary },
-});
-
-const createStyles = StyleSheet.create({
-  submitBtn: {
-    height: TouchTarget,
-    backgroundColor: Colors.primary,
+    backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: Spacing.sm,
   },
-  submitBtnText: { fontSize: Typography.base, fontWeight: Typography.semiBold, color: Colors.textInverse },
+  rejectBtnText: { fontSize: Typography.sm, color: Colors.rejected, fontWeight: Typography.semiBold },
 });
 
 const pickerStyles = StyleSheet.create({
   wrapper: { marginBottom: Spacing.base, gap: Spacing.xs },
   label: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: Colors.textPrimary },
-  row: { gap: Spacing.xs, paddingVertical: 2 },
+  row: { gap: Spacing.xs },
   chip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 8,
@@ -921,82 +842,27 @@ const pickerStyles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
   chipActive: { borderColor: Colors.primary, backgroundColor: Colors.primarySurface },
-  chipText: { fontSize: Typography.sm, color: Colors.textSecondary, fontWeight: Typography.medium },
+  chipText: { fontSize: Typography.sm, color: Colors.textSecondary },
   chipTextActive: { color: Colors.primary, fontWeight: Typography.semiBold },
+  errorRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.base },
+  errorText: { flex: 1, fontSize: Typography.xs, color: Colors.error },
+  retryText: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.primary },
 });
 
-const bkStyles = StyleSheet.create({
-  card: {
-    backgroundColor: Colors.surface,
-    borderRadius: Radius.xl,
-    padding: Spacing.base,
-    marginBottom: Spacing.md,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadow.sm,
-    gap: Spacing.md,
+const createStyles = StyleSheet.create({
+  errorBanner: {
+    fontSize: Typography.sm,
+    color: Colors.error,
+    marginBottom: Spacing.sm,
+    textAlign: 'center',
   },
-  tutorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.md,
-  },
-  avatar: {
-    width: 48,
-    height: 48,
-    borderRadius: Radius.full,
-    backgroundColor: Colors.primarySurface,
+  submitBtn: {
+    height: TouchTarget,
+    backgroundColor: Colors.primary,
+    borderRadius: Radius.lg,
     alignItems: 'center',
     justifyContent: 'center',
+    marginTop: Spacing.sm,
   },
-  avatarText: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.primary },
-  tutorName: { fontSize: Typography.base, fontWeight: Typography.bold, color: Colors.textPrimary },
-  tutorUni: { fontSize: Typography.xs, color: Colors.textSecondary, marginTop: 2 },
-  statusBadge: {
-    borderRadius: Radius.full,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-    borderWidth: 1,
-  },
-  statusText: { fontSize: Typography.xs, fontWeight: Typography.bold },
-  detailsGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: Spacing.sm,
-    backgroundColor: Colors.background,
-    borderRadius: Radius.lg,
-    padding: Spacing.md,
-  },
-  detailItem: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: Spacing.xs,
-    width: '47%',
-  },
-  detailLabel: { fontSize: Typography.xs, color: Colors.textTertiary },
-  detailValue: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: Colors.textPrimary },
-  messageBox: {
-    backgroundColor: Colors.primarySurface,
-    borderRadius: Radius.md,
-    padding: Spacing.md,
-    gap: 4,
-    borderLeftWidth: 3,
-    borderLeftColor: Colors.primary,
-  },
-  messageLabel: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.primary },
-  messageText: { fontSize: Typography.sm, color: Colors.textSecondary, lineHeight: Typography.sm * 1.5 },
-  footer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  footerText: { flex: 1, fontSize: Typography.xs, color: Colors.textTertiary },
-  profileBtn: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: Radius.full,
-    borderWidth: 1.5,
-    borderColor: Colors.primary,
-  },
-  profileBtnText: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.primary },
+  submitBtnText: { fontSize: Typography.base, fontWeight: Typography.semiBold, color: Colors.textInverse },
 });

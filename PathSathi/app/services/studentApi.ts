@@ -1,216 +1,141 @@
 // services/studentApi.ts
-// Mock service layer for the Student module.
-// Swap internals for real fetch() calls without touching any screen.
+// Real API calls for the Student module (Part A).
+// Every function uses apiClient (Axios) from services/api.ts and throws
+// ApiError from that same file — there is no local ApiError and no mock
+// fallback anywhere in this module.
+//
+// EXPO_PUBLIC_API_URL must be set in app/.env; without it every call
+// throws a clear CONFIG_ERROR that the screens surface with Retry.
 
 import type {
-  TutorProfilePublic,
-  StudentTuitionPost,
+  CreatePostPayload,
   StudentApplication,
-  TutorFilters,
   StudentApplicationStatus,
-  Review,
+  StudentPostStatus,
+  StudentTuitionPost,
+  TutorFilters,
+  TutorProfilePublic,
+  TutorsPage,
 } from '../types/student';
-import { TUTORS_STORE } from '../mocks/tutors';
-import { STUDENT_POSTS_STORE, APPLICATIONS_STORE } from '../mocks/studentPosts';
-import { REVIEWS_STORE } from '../mocks/reviews';
+import { ApiError, apiClient, IS_REAL_API } from './api';
 
-export class ApiError extends Error {
-  constructor(message: string, public readonly code: number = 500) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
-
-function delay(): Promise<void> {
-  return new Promise((res) => setTimeout(res, 400 + Math.random() * 400));
-}
-
-// ── GET /tutors ──────────────────────────────────────────────────
-export async function getTutors(filters?: TutorFilters): Promise<TutorProfilePublic[]> {
-  await delay();
-  let results = TUTORS_STORE.filter((t) => t.verification.status === 'verified');
-  if (!filters) return results;
-
-  const { search, subject, classLevel, area, minSalary, maxSalary, teachingMethod } = filters;
-
-  if (search.trim()) {
-    const q = search.trim().toLowerCase();
-    results = results.filter(
-      (t) =>
-        t.name.toLowerCase().includes(q) ||
-        t.subjects.some((s) => s.toLowerCase().includes(q)) ||
-        t.university.toLowerCase().includes(q) ||
-        t.areas.some((a) => a.toLowerCase().includes(q)),
+function requireApiUrl(): void {
+  if (!IS_REAL_API) {
+    throw new ApiError(
+      'CONFIG_ERROR',
+      'EXPO_PUBLIC_API_URL is not set. Add it to app/.env and restart Expo with "npx expo start -c".',
+      0,
     );
   }
-  if (subject) results = results.filter((t) => t.subjects.includes(subject));
-  if (classLevel) results = results.filter((t) => t.classLevels.includes(classLevel));
-  if (area) results = results.filter((t) => t.areas.includes(area));
-  if (minSalary !== undefined) results = results.filter((t) => t.expectedSalary >= minSalary);
-  if (maxSalary !== undefined) results = results.filter((t) => t.expectedSalary <= maxSalary);
-  if (teachingMethod && teachingMethod !== 'Both') {
-    results = results.filter(
-      (t) => t.teachingMethod === teachingMethod || t.teachingMethod === 'Both',
-    );
-  }
-  return results;
 }
 
-// ── GET /tutors/:id ──────────────────────────────────────────────
+// ── Tutor browsing ────────────────────────────────────────────────
+
+// GET /api/tutors — approved tutors with filters and pagination.
+// Server answers { items, total }; rating and reviewCount come from reviews.
+export async function getTutors(
+  filters?: TutorFilters,
+  page = 1,
+  limit = 20,
+): Promise<TutorsPage> {
+  requireApiUrl();
+  const params: Record<string, string | number> = { page, limit };
+  if (filters) {
+    if (filters.search.trim()) params.search = filters.search.trim();
+    if (filters.subject)       params.subject = filters.subject;
+    if (filters.classLevel)    params.classLevel = filters.classLevel;
+    if (filters.area)          params.area = filters.area;
+    if (filters.minSalary !== undefined) params.minSalary = filters.minSalary;
+    if (filters.maxSalary !== undefined) params.maxSalary = filters.maxSalary;
+  }
+  const { data } = await apiClient.get<TutorsPage>('/api/tutors', { params });
+  return data;
+}
+
+// GET /api/tutors/:id — one approved tutor. 404 for unknown ids.
 export async function getTutorById(id: string): Promise<TutorProfilePublic> {
-  await delay();
-  const tutor = TUTORS_STORE.find((t) => t.id === id);
-  if (!tutor) throw new ApiError('Tutor not found.', 404);
-  return { ...tutor };
+  requireApiUrl();
+  const { data } = await apiClient.get<TutorProfilePublic>(`/api/tutors/${id}`);
+  return data;
 }
 
-// ── GET /tutors/:id/reviews ──────────────────────────────────────
-export async function getTutorReviews(tutorId: string): Promise<Review[]> {
-  await delay();
-  return REVIEWS_STORE.filter((r) => r.tutorId === tutorId).map((r) => ({ ...r }));
+// ── My tuition posts ─────────────────────────────────────────────
+
+// POST /api/posts — 201 with the created post (applicantCount starts at 0).
+// 400 when a field fails validation.
+export async function createTuitionPost(payload: CreatePostPayload): Promise<StudentTuitionPost> {
+  requireApiUrl();
+  const { data } = await apiClient.post<StudentTuitionPost>('/api/posts', payload);
+  return data;
 }
 
-// ── POST /tutors/:id/reviews ─────────────────────────────────────
-export async function submitReview(
-  tutorId: string,
-  studentId: string,
-  studentName: string,
-  rating: number,
-  comment: string,
-): Promise<Review> {
-  await delay();
-  const existing = REVIEWS_STORE.find(
-    (r) => r.tutorId === tutorId && r.studentId === studentId,
-  );
-  if (existing) throw new ApiError('You have already reviewed this tutor.', 409);
-
-  const newReview: Review = {
-    id: `rev-${Date.now()}`,
-    tutorId,
-    studentId,
-    studentName,
-    rating,
-    comment,
-    createdAt: new Date().toISOString(),
-  };
-  REVIEWS_STORE.push(newReview);
-
-  // Update tutor average rating
-  const tutorIndex = TUTORS_STORE.findIndex((t) => t.id === tutorId);
-  if (tutorIndex !== -1) {
-    const allReviews = REVIEWS_STORE.filter((r) => r.tutorId === tutorId);
-    const avg = allReviews.reduce((sum, r) => sum + r.rating, 0) / allReviews.length;
-    TUTORS_STORE[tutorIndex] = {
-      ...TUTORS_STORE[tutorIndex],
-      rating: Math.round(avg * 10) / 10,
-      reviewCount: allReviews.length,
-    };
-  }
-
-  return { ...newReview };
+// GET /api/posts/mine — my posts, newest first, each with applicantCount.
+export async function getMyPosts(): Promise<StudentTuitionPost[]> {
+  requireApiUrl();
+  const { data } = await apiClient.get<StudentTuitionPost[]>('/api/posts/mine');
+  return data;
 }
 
-// ── POST /student/tuition-posts ──────────────────────────────────
-export async function createTuitionPost(
-  data: Omit<StudentTuitionPost, 'id' | 'createdAt' | 'applicantCount'>,
-): Promise<StudentTuitionPost> {
-  await delay();
-  const newPost: StudentTuitionPost = {
-    ...data,
-    id: `spost-${Date.now()}`,
-    createdAt: new Date().toISOString(),
-    applicantCount: 0,
-  };
-  STUDENT_POSTS_STORE.push(newPost);
-  return { ...newPost };
-}
-
-// ── GET /student/tuition-posts ───────────────────────────────────
-export async function getMyPosts(studentId: string): Promise<StudentTuitionPost[]> {
-  await delay();
-  return STUDENT_POSTS_STORE.filter((p) => p.studentId === studentId).map((p) => ({ ...p }));
-}
-
-// ── PATCH /student/tuition-posts/:id/status ──────────────────────
+// PATCH /api/posts/:id/status — open or close my own post.
+// 404 if the post is not mine; 409 if it already has that status.
 export async function updatePostStatus(
   postId: string,
-  status: StudentTuitionPost['status'],
+  status: StudentPostStatus,
 ): Promise<StudentTuitionPost> {
-  await delay();
-  const index = STUDENT_POSTS_STORE.findIndex((p) => p.id === postId);
-  if (index === -1) throw new ApiError('Post not found.', 404);
-  STUDENT_POSTS_STORE[index] = { ...STUDENT_POSTS_STORE[index], status };
-  return { ...STUDENT_POSTS_STORE[index] };
+  requireApiUrl();
+  const { data } = await apiClient.patch<StudentTuitionPost>(
+    `/api/posts/${postId}/status`,
+    { status },
+  );
+  return data;
 }
 
-// ── GET /student/tuition-posts/:id/applicants ────────────────────
-export async function getApplicants(postId: string): Promise<StudentApplication[]> {
-  await delay();
-  return APPLICATIONS_STORE.filter((a) => a.postId === postId).map((a) => ({
-    ...a,
-    tutor: { ...a.tutor },
-  }));
+// ── Applications on my posts ──────────────────────────────────────
+
+// GET /api/posts/:id/applications — applicants for my post, newest first.
+export async function getPostApplications(postId: string): Promise<StudentApplication[]> {
+  requireApiUrl();
+  const { data } = await apiClient.get<StudentApplication[]>(`/api/posts/${postId}/applications`);
+  return data;
 }
 
-// ── PATCH /student/applications/:id/status ───────────────────────
+// PATCH /api/applications/:id/status — accept or reject a pending application.
+// Accepting runs server-side in one transaction: the tutor is accepted, the
+// post closes and the other pending applications are rejected. 409 when the
+// application is no longer pending.
 export async function updateApplicationStatus(
   applicationId: string,
-  status: StudentApplicationStatus,
+  status: Exclude<StudentApplicationStatus, 'pending'>,
 ): Promise<StudentApplication> {
-  await delay();
-  const index = APPLICATIONS_STORE.findIndex((a) => a.id === applicationId);
-  if (index === -1) throw new ApiError('Application not found.', 404);
-
-  const app = APPLICATIONS_STORE[index];
-  if (app.status !== 'pending') {
-    throw new ApiError('Only pending applications can be updated.', 409);
-  }
-
-  APPLICATIONS_STORE[index] = { ...app, status };
-  return {
-    ...APPLICATIONS_STORE[index],
-    tutor: { ...APPLICATIONS_STORE[index].tutor },
-  };
+  requireApiUrl();
+  const { data } = await apiClient.patch<StudentApplication>(
+    `/api/applications/${applicationId}/status`,
+    { status },
+  );
+  return data;
 }
 
-// ── POST /bookings ────────────────────────────────────────────────
-export async function sendBookingRequest(
-  studentId: string,
-  tutorId: string,
-  teachingMethod: string,
-  daysPerWeek: number,
-  preferredTime: string,
-  message: string,
-): Promise<import('../types/student').BookingRequest> {
-  await delay();
-  const { BOOKINGS_STORE } = await import('../mocks/bookings');
-  const tutor = TUTORS_STORE.find((t) => t.id === tutorId);
-  if (!tutor) throw new ApiError('Tutor not found.', 404);
+// ── Saved tutors (bookmarks) ──────────────────────────────────────
 
-  const newBooking: import('../types/student').BookingRequest = {
-    id: `booking-${Date.now()}`,
-    studentId,
-    tutorId,
-    tutor: { ...tutor },
-    teachingMethod,
-    daysPerWeek,
-    preferredTime,
-    message,
-    status: 'pending',
-    createdAt: new Date().toISOString(),
-  };
-  BOOKINGS_STORE.push(newBooking);
-  return { ...newBooking };
+// GET /api/saved-tutors — tutors I saved, most recent save first.
+export async function getSavedTutors(): Promise<TutorProfilePublic[]> {
+  requireApiUrl();
+  const { data } = await apiClient.get<TutorProfilePublic[]>('/api/saved-tutors');
+  return data;
 }
 
-// ── GET /bookings ─────────────────────────────────────────────────
-export async function getMyBookings(
-  studentId: string,
-): Promise<import('../types/student').BookingRequest[]> {
-  await delay();
-  const { BOOKINGS_STORE } = await import('../mocks/bookings');
-  return BOOKINGS_STORE.filter((b) => b.studentId === studentId).map((b) => ({
-    ...b,
-    tutor: { ...b.tutor },
-  }));
+// POST /api/saved-tutors — 201 saved; 409 when already saved.
+export async function saveTutor(tutorId: string): Promise<TutorProfilePublic> {
+  requireApiUrl();
+  const { data } = await apiClient.post<{ tutorId: string; tutor: TutorProfilePublic }>(
+    '/api/saved-tutors',
+    { tutorId },
+  );
+  return data.tutor;
+}
+
+// DELETE /api/saved-tutors/:tutorId — 204 unsaved; 404 if never saved.
+export async function unsaveTutor(tutorId: string): Promise<void> {
+  requireApiUrl();
+  await apiClient.delete(`/api/saved-tutors/${tutorId}`);
 }
