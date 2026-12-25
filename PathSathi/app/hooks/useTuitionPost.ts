@@ -1,3 +1,11 @@
+// hooks/useTuitionPost.ts
+// Loads one tuition post for the post detail screen.
+//
+// - Loads every time the screen comes into focus (useFocusEffect), so a post
+//   that was closed meanwhile shows as Closed when you come back.
+// - Only the first load shows the full-screen spinner; later refreshes are quiet.
+
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getTuitionPost } from '../services/tutorApi';
 import type { TuitionPost } from '../types/tutor';
@@ -15,6 +23,7 @@ export function useTuitionPost(id: string): UseTuitionPostReturn {
   const [error, setError] = useState<string | null>(null);
 
   const mountedRef = useRef(true);
+  const loadedOnceRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -22,12 +31,15 @@ export function useTuitionPost(id: string): UseTuitionPostReturn {
     };
   }, []);
 
-  const fetch = useCallback(async () => {
-    setLoading(true);
+  const fetchPost = useCallback(async () => {
+    if (!loadedOnceRef.current) setLoading(true);
     setError(null);
     try {
       const post = await getTuitionPost(id);
-      if (mountedRef.current) setData(post);
+      if (mountedRef.current) {
+        setData(post);
+        loadedOnceRef.current = true;
+      }
     } catch (err) {
       if (mountedRef.current) {
         setError(err instanceof Error ? err.message : 'Failed to load post.');
@@ -37,9 +49,11 @@ export function useTuitionPost(id: string): UseTuitionPostReturn {
     }
   }, [id]);
 
-  useEffect(() => {
-    void fetch();
-  }, [fetch]);
+  useFocusEffect(
+    useCallback(() => {
+      void fetchPost();
+    }, [fetchPost]),
+  );
 
-  return { data, loading, error, refetch: fetch };
+  return { data, loading, error, refetch: () => void fetchPost() };
 }

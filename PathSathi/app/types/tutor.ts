@@ -1,9 +1,13 @@
 // types/tutor.ts
 // Shared domain types for the Tutor module.
-// Other modules should NOT import from here; share via a team-level types file when integrating.
 
 export type PostStatus = 'open' | 'closed';
-export type ApplicationStatus = 'pending' | 'accepted' | 'rejected' | 'withdrawn';
+
+// Withdrawing deletes the application (DELETE /api/applications/:id),
+// so there is no separate status for it.
+export type ApplicationStatus = 'pending' | 'accepted' | 'rejected';
+
+// 'approved' is the DB value; the server maps it to 'verified' before sending.
 export type VerificationStatus = 'pending' | 'verified' | 'rejected';
 
 export interface TuitionPost {
@@ -32,7 +36,6 @@ export interface Application {
 export interface TutorProfile {
   id: string;
   name: string;
-  photo?: string;
   university: string;
   department: string;
   year: string;

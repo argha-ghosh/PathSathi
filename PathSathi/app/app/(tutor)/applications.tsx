@@ -1,12 +1,13 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
-  FlatList,
-  RefreshControl,
-  StatusBar,
-  StyleSheet,
-  Text,
-  View,
+    FlatList,
+    RefreshControl,
+    StatusBar,
+    StyleSheet,
+    Text,
+    View
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -23,6 +24,7 @@ import type { Tab } from '../../components/tutor/SegmentedTabs';
 import { Colors, Spacing, Typography } from '../../constants/theme';
 import type { Application, ApplicationStatus } from '../../types/tutor';
 
+// Withdrawing deletes an application, so there are only these tabs.
 type TabKey = ApplicationStatus | 'all';
 
 export default function ApplicationsScreen() {
@@ -33,11 +35,15 @@ export default function ApplicationsScreen() {
     refetch,
     withdraw,
     withdrawing,
+    withdrawError,
   } = useMyApplications();
 
   const [activeTab, setActiveTab] = useState<TabKey>('all');
-
   const [refreshing, setRefreshing] = useState(false);
+
+  // useMyApplications reloads the list every time this screen comes into
+  // focus (e.g. after applying or withdrawing on the post screen).
+
   async function handleRefresh() {
     setRefreshing(true);
     await refetch();
@@ -46,20 +52,18 @@ export default function ApplicationsScreen() {
 
   const counts = useMemo(() => {
     return {
-      all:       data.length,
-      pending:   data.filter((a) => a.status === 'pending').length,
-      accepted:  data.filter((a) => a.status === 'accepted').length,
-      rejected:  data.filter((a) => a.status === 'rejected').length,
-      withdrawn: data.filter((a) => a.status === 'withdrawn').length,
+      all:      data.length,
+      pending:  data.filter((a) => a.status === 'pending').length,
+      accepted: data.filter((a) => a.status === 'accepted').length,
+      rejected: data.filter((a) => a.status === 'rejected').length,
     };
   }, [data]);
 
   const tabs: Tab<TabKey>[] = [
-    { key: 'all',       label: 'All',       count: counts.all },
-    { key: 'pending',   label: 'Pending',   count: counts.pending },
-    { key: 'accepted',  label: 'Accepted',  count: counts.accepted },
-    { key: 'rejected',  label: 'Rejected',  count: counts.rejected },
-    { key: 'withdrawn', label: 'Withdrawn', count: counts.withdrawn },
+    { key: 'all',      label: 'All',      count: counts.all },
+    { key: 'pending',  label: 'Pending',  count: counts.pending },
+    { key: 'accepted', label: 'Accepted', count: counts.accepted },
+    { key: 'rejected', label: 'Rejected', count: counts.rejected },
   ];
   const filtered = useMemo(
     () => filterByStatus(data, activeTab),
@@ -83,10 +87,6 @@ export default function ApplicationsScreen() {
       title: 'No rejected applications',
       description: "Applications that weren't accepted will appear here.",
     },
-    withdrawn: {
-      title: 'No withdrawn applications',
-      description: "Applications you've withdrawn will appear here.",
-    },
   };
 
   function renderCard({ item }: { item: Application }) {
@@ -109,6 +109,14 @@ export default function ApplicationsScreen() {
         <Text style={styles.headerTitle}>My Applications</Text>
         <Text style={styles.headerSub}>Track your tuition applications</Text>
       </View>
+
+      {/* Withdraw error banner — shown when ApplicationCard's withdraw call fails */}
+      {withdrawError ? (
+        <View style={styles.errorBanner}>
+          <Ionicons name="alert-circle-outline" size={15} color={Colors.error} />
+          <Text style={styles.errorBannerText}>{withdrawError}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.tabsRow}>
         <SegmentedTabs
@@ -194,5 +202,20 @@ const styles = StyleSheet.create({
   },
   listContentEmpty: {
     flex: 1,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    backgroundColor: Colors.errorSurface,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.rejectedBorder,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.sm,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: Typography.sm,
+    color: Colors.error,
   },
 });

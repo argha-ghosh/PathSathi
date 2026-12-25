@@ -1,6 +1,6 @@
 // components/tutor/SegmentedTabs.tsx
 // Horizontal segmented control for switching between labelled tabs.
-// Scrollable so long labels (e.g. "Withdrawn") never wrap.
+// Scrollable so long labels never wrap.
 
 import React from 'react';
 import {

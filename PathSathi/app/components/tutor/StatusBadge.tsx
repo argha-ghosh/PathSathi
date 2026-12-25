@@ -2,8 +2,8 @@
 // Pill badge for ApplicationStatus values.
 
 import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Colors, Typography, Radius, Spacing } from '../../constants/theme';
+import { StyleSheet, Text, View } from 'react-native';
+import { Colors, Radius, Spacing, Typography } from '../../constants/theme';
 import type { ApplicationStatus } from '../../types/tutor';
 
 interface StatusBadgeProps {
@@ -11,10 +11,9 @@ interface StatusBadgeProps {
 }
 
 const LABELS: Record<ApplicationStatus, string> = {
-  pending: 'Pending',
+  pending:  'Pending',
   accepted: 'Accepted',
   rejected: 'Rejected',
-  withdrawn: 'Withdrawn',
 };
 
 const STATUS_STYLES: Record<
@@ -35,11 +34,6 @@ const STATUS_STYLES: Record<
     bg: Colors.rejectedSurface,
     text: Colors.rejected,
     border: Colors.rejectedBorder,
-  },
-  withdrawn: {
-    bg: Colors.withdrawnSurface,
-    text: Colors.withdrawn,
-    border: Colors.withdrawnBorder,
   },
 };
 
