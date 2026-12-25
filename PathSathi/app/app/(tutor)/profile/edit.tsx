@@ -27,7 +27,11 @@ import {
   TouchTarget,
   Typography,
 } from '../../../constants/theme';
-import { AREAS, CLASS_LEVELS, DAYS_OF_WEEK, SUBJECTS, YEARS } from '../../../mocks/options';
+import { CategoriesStatus } from '../../../components/tutor/CategoriesStatus';
+import { useCategories, withSelected } from '../../../hooks/useCategories';
+// Subjects and class levels come from GET /api/categories (useCategories).
+// Areas, years and days stay fixed lists.
+import { AREAS, DAYS_OF_WEEK, YEARS } from '../../../mocks/options';
 import type { TutorProfile } from '../../../types/tutor';
 import {
   atLeastOne,
@@ -129,6 +133,13 @@ export default function EditProfileScreen() {
     saving,             
     saveError,          
   } = useAuth();
+  const {
+    subjects,
+    classLevels,
+    loading: catLoading,
+    error: catError,
+    retry: retryCategories,
+  } = useCategories();
   const [values, setValues] = useState<FormValues | null>(null);
   const [errors, setErrors] = useState<FormErrors>({});
   const [saveBannerError, setSaveBannerError] = useState<string | null>(null);
@@ -368,32 +379,40 @@ export default function EditProfileScreen() {
           <FormSectionHeader title="Teaching Preferences" />
           <View style={styles.card}>
             
-            <View style={styles.fieldWrapper}>
-              <Text style={styles.fieldLabel}>
-                Subjects <Text style={styles.asterisk}>*</Text>
-              </Text>
-              <ChipSelect
-                options={SUBJECTS}
-                selected={values.subjects}
-                onToggle={(v) => toggleChip('subjects', v)}
-                error={errors.subjects}
-                accessibilityHint="Select one or more subjects you can teach"
-              />
-            </View>
+            {catLoading || catError ? (
+              // Loading or error + Retry for the subject / class lists
+              <CategoriesStatus loading={catLoading} error={catError} onRetry={retryCategories} />
+            ) : (
+              <>
+                <View style={styles.fieldWrapper}>
+                  <Text style={styles.fieldLabel}>
+                    Subjects <Text style={styles.asterisk}>*</Text>
+                  </Text>
+                  {/* withSelected keeps a saved subject visible even if it is
+                      no longer in the server's list, so I can remove it. */}
+                  <ChipSelect
+                    options={withSelected(subjects, values.subjects)}
+                    selected={values.subjects}
+                    onToggle={(v) => toggleChip('subjects', v)}
+                    error={errors.subjects}
+                    accessibilityHint="Select one or more subjects you can teach"
+                  />
+                </View>
 
-            
-            <View style={styles.fieldWrapper}>
-              <Text style={styles.fieldLabel}>
-                Class Levels <Text style={styles.asterisk}>*</Text>
-              </Text>
-              <ChipSelect
-                options={CLASS_LEVELS}
-                selected={values.classLevels}
-                onToggle={(v) => toggleChip('classLevels', v)}
-                error={errors.classLevels}
-                accessibilityHint="Select one or more class levels you can teach"
-              />
-            </View>
+                <View style={styles.fieldWrapper}>
+                  <Text style={styles.fieldLabel}>
+                    Class Levels <Text style={styles.asterisk}>*</Text>
+                  </Text>
+                  <ChipSelect
+                    options={withSelected(classLevels, values.classLevels)}
+                    selected={values.classLevels}
+                    onToggle={(v) => toggleChip('classLevels', v)}
+                    error={errors.classLevels}
+                    accessibilityHint="Select one or more class levels you can teach"
+                  />
+                </View>
+              </>
+            )}
 
             
             <View style={styles.fieldWrapper}>

@@ -59,7 +59,11 @@ export function useTuitionPosts(): UseTuitionPostsReturn {
 
   useEffect(() => {
     mountedRef.current = true;
-    return () => { mountedRef.current = false; };
+    return () => {
+      mountedRef.current = false;
+      // Cancel a waiting search so it never fires after the screen is gone.
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, []);
 
   // ── Fetch page 1 (called on mount, filter change, and pull-to-refresh) ──
@@ -72,6 +76,10 @@ export function useTuitionPosts(): UseTuitionPostsReturn {
     setLoading(true);
     setError(null);
     setLoadMoreError(null);
+    // A loadMore that is still running belongs to the old generation, so its
+    // finally block will skip setLoadingMore(false). Reset it here instead,
+    // otherwise loadingMore would stay true forever and block Load More.
+    setLoadingMore(false);
 
     try {
       const result = await getTuitionPosts(filters, 1, PAGE_SIZE);
@@ -134,6 +142,12 @@ export function useTuitionPosts(): UseTuitionPostsReturn {
   }, []);
 
   const clearFilters = useCallback(() => {
+    // Cancel a waiting search, or it would fire 300 ms later and put the
+    // old search text back into the filters.
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
     setSearchText('');
     setFilters(EMPTY_FILTERS);
   }, []);

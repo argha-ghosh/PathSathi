@@ -721,9 +721,9 @@ router.get(
 // Withdraw (delete) one of my own pending applications.
 //
 // The DELETE query itself includes the ownership and status check in its
-// WHERE clause.  This means a moderator accepting the application at the
-// exact same moment cannot race: if status is no longer 'pending' by the
-// time our DELETE executes, 0 rows are affected and we know to 409.
+// WHERE clause.  This means the student who owns the post accepting the
+// application at the exact same moment cannot race: if status is no longer
+// 'pending' by the time our DELETE executes, 0 rows are affected → 409.
 //
 // Error cases:
 //   404 – not found, or belongs to another tutor
@@ -767,7 +767,7 @@ router.delete(
       );
 
       if (rowCount === 0) {
-        // A moderator accepted/rejected it in the gap between our SELECT and DELETE
+        // The post's student accepted/rejected it between our SELECT and DELETE
         return next(createError(409, 'CONFLICT',
           'Only pending applications can be withdrawn.'));
       }

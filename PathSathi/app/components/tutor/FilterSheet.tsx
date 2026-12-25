@@ -6,9 +6,8 @@
 // Salary: shows the server's error message when min > max.
 
 import { Ionicons } from '@expo/vector-icons';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-    ActivityIndicator,
     Animated,
     Keyboard,
     Modal,
@@ -29,55 +28,10 @@ import {
     TouchTarget,
     Typography,
 } from '../../constants/theme';
+import { useCategories, withSelected } from '../../hooks/useCategories';
 import { AREAS } from '../../mocks/options';
-import { apiClient } from '../../services/api';
 import type { PostFilters } from '../../types/tutor';
-
-// ── Category shape returned by GET /api/categories ───────────────────────
-interface Category {
-  id: string;
-  type: 'subject' | 'class_level';
-  name: string;
-}
-
-// ── Hook: load subjects + class levels from the API ──────────────────────
-function useCategories() {
-  const [subjects,     setSubjects]     = useState<string[]>([]);
-  const [classLevels,  setClassLevels]  = useState<string[]>([]);
-  const [loading,      setLoading]      = useState(true);
-  const [error,        setError]        = useState<string | null>(null);
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    return () => { mountedRef.current = false; };
-  }, []);
-
-  const fetchCategories = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const { data } = await apiClient.get<Category[]>('/api/categories');
-      if (!mountedRef.current) return;
-      setSubjects(
-        data.filter((c) => c.type === 'subject').map((c) => c.name),
-      );
-      setClassLevels(
-        data.filter((c) => c.type === 'class_level').map((c) => c.name),
-      );
-    } catch (err) {
-      if (mountedRef.current) {
-        setError(err instanceof Error ? err.message : 'Failed to load categories.');
-      }
-    } finally {
-      if (mountedRef.current) setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => { void fetchCategories(); }, [fetchCategories]);
-
-  return { subjects, classLevels, loading, error, retry: fetchCategories };
-}
+import { CategoriesStatus } from './CategoriesStatus';
 
 // ── Component ─────────────────────────────────────────────────────────────
 
@@ -185,32 +139,31 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
         <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
           {/* ── Category loading / error states ─────────────────── */}
-          {catLoading ? (
-            <View style={styles.catLoadingRow}>
-              <ActivityIndicator size="small" color={Colors.primary} />
-              <Text style={styles.catLoadingText}>Loading filters…</Text>
-            </View>
-          ) : catError ? (
-            <View style={styles.catErrorRow}>
-              <Text style={styles.catErrorText}>{catError}</Text>
-              <TouchableOpacity
-                onPress={retry}
-                accessibilityLabel="Retry loading categories"
-                accessibilityRole="button"
-              >
-                <Text style={styles.catRetryText}>Retry</Text>
-              </TouchableOpacity>
-            </View>
+          {catLoading || catError ? (
+            <CategoriesStatus
+              loading={catLoading}
+              error={catError}
+              onRetry={retry}
+              loadingText="Loading filters…"
+            />
           ) : (
             <>
               {/* Subject */}
               <FilterSection title="Subject">
-                <ChipRow options={subjects} selected={draft.subject} onSelect={(v) => selectSingle('subject', v)} />
+                <ChipRow
+                  options={withSelected(subjects, draft.subject ? [draft.subject] : [])}
+                  selected={draft.subject}
+                  onSelect={(v) => selectSingle('subject', v)}
+                />
               </FilterSection>
 
               {/* Class Level */}
               <FilterSection title="Class Level">
-                <ChipRow options={classLevels} selected={draft.classLevel} onSelect={(v) => selectSingle('classLevel', v)} />
+                <ChipRow
+                  options={withSelected(classLevels, draft.classLevel ? [draft.classLevel] : [])}
+                  selected={draft.classLevel}
+                  onSelect={(v) => selectSingle('classLevel', v)}
+                />
               </FilterSection>
             </>
           )}
@@ -372,40 +325,6 @@ const styles = StyleSheet.create({
   scrollArea: {
     flex: 1,
     paddingHorizontal: Spacing.base,
-  },
-  // Category loading / error
-  catLoadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.sm,
-    paddingVertical: Spacing.base,
-  },
-  catLoadingText: {
-    fontSize: Typography.sm,
-    color: Colors.textSecondary,
-  },
-  catErrorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: Spacing.sm,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.sm,
-    backgroundColor: Colors.errorSurface,
-    borderRadius: Radius.md,
-    borderWidth: 1,
-    borderColor: Colors.rejectedBorder,
-    marginTop: Spacing.base,
-  },
-  catErrorText: {
-    flex: 1,
-    fontSize: Typography.sm,
-    color: Colors.error,
-  },
-  catRetryText: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.semiBold,
-    color: Colors.primary,
   },
   // Salary
   salaryRow: {

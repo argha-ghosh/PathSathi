@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     Alert,
+    Keyboard,
+    Platform,
     ScrollView,
     StyleSheet,
     Text,
@@ -47,6 +49,18 @@ export default function TuitionDetailScreen() {
 
   const [message,      setMessage]      = React.useState('');
   const [messageError, setMessageError] = React.useState<string | null>(null);
+
+  // ── Keep the keyboard off the message box and Submit button ────────────
+  // On Android (edge-to-edge) the window no longer shrinks for the keyboard,
+  // so we add the keyboard's height as bottom space and scroll to the end,
+  // where the Apply form is. Works the same on iOS.
+  const scrollRef = useRef<ScrollView>(null);
+  const keyboardHeight = useKeyboardHeight();
+  useEffect(() => {
+    if (keyboardHeight > 0) {
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+    }
+  }, [keyboardHeight]);
 
   // ── Load / refresh my application for this post on every focus ─────────
   // useTuitionPost refreshes the post itself on focus; this does the same for
@@ -115,8 +129,14 @@ export default function TuitionDetailScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['bottom']}>
       <ScrollView
+        ref={scrollRef}
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        // While the keyboard is open, add its height as extra space at the
+        // bottom so the message box and Submit button can scroll above it.
+        contentContainerStyle={[
+          styles.scrollContent,
+          keyboardHeight > 0 && { paddingBottom: keyboardHeight + Spacing.base },
+        ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
@@ -187,6 +207,25 @@ export default function TuitionDetailScreen() {
       </ScrollView>
     </SafeAreaView>
   );
+}
+
+// ── useKeyboardHeight ────────────────────────────────────────────────────
+// Current on-screen keyboard height in pixels (0 when hidden).
+// iOS has "will" events, so the space appears together with the keyboard;
+// Android only has "did" events.
+function useKeyboardHeight(): number {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (e) => setHeight(e.endCoordinates.height));
+    const hideSub = Keyboard.addListener(hideEvent, () => setHeight(0));
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+  return height;
 }
 
 // ── DetailRow ────────────────────────────────────────────────────────────
