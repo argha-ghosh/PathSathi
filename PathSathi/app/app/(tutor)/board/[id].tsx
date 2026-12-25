@@ -1,11 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import {
     ActivityIndicator,
     Alert,
-    Keyboard,
-    Platform,
     ScrollView,
     StyleSheet,
     Text,
@@ -18,6 +16,7 @@ import { ErrorState } from '../../../components/tutor/ErrorState';
 import { LoadingState } from '../../../components/tutor/LoadingState';
 import { StatusBadge } from '../../../components/tutor/StatusBadge';
 import { useApply } from '../../../hooks/useApply';
+import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { useTuitionPost } from '../../../hooks/useTuitionPost';
 import { formatDate, formatSalary } from '../../../utils/format';
 import { validateApplyMessage } from '../../../utils/validation';
@@ -207,25 +206,6 @@ export default function TuitionDetailScreen() {
       </ScrollView>
     </SafeAreaView>
   );
-}
-
-// ── useKeyboardHeight ────────────────────────────────────────────────────
-// Current on-screen keyboard height in pixels (0 when hidden).
-// iOS has "will" events, so the space appears together with the keyboard;
-// Android only has "did" events.
-function useKeyboardHeight(): number {
-  const [height, setHeight] = useState(0);
-  useEffect(() => {
-    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const showSub = Keyboard.addListener(showEvent, (e) => setHeight(e.endCoordinates.height));
-    const hideSub = Keyboard.addListener(hideEvent, () => setHeight(0));
-    return () => {
-      showSub.remove();
-      hideSub.remove();
-    };
-  }, []);
-  return height;
 }
 
 // ── DetailRow ────────────────────────────────────────────────────────────

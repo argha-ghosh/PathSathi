@@ -30,12 +30,16 @@ import { formatDate, formatSalary } from '../../utils/format';
 interface PostCardProps {
   post: TuitionPost;
   onPress: () => void;
+  /** Optional extra content shown under the meta row (e.g. a match badge). */
+  children?: React.ReactNode;
+  /** Optional extra words for screen readers (e.g. "3 of 4 match"). */
+  accessibilityExtra?: string;
 }
 
 // ---------------------------------------------------------------------------
 // PostCard component
 // ---------------------------------------------------------------------------
-export function PostCard({ post, onPress }: PostCardProps) {
+export function PostCard({ post, onPress, children, accessibilityExtra }: PostCardProps) {
   return (
     // TouchableOpacity makes the entire card tappable (Week 2 — same as
     // the row press in StudentItem).
@@ -44,7 +48,7 @@ export function PostCard({ post, onPress }: PostCardProps) {
       onPress={onPress}
       activeOpacity={0.85}
       accessibilityRole="button"
-      accessibilityLabel={`Tuition post: ${post.title}`}
+      accessibilityLabel={`Tuition post: ${post.title}${accessibilityExtra ? `, ${accessibilityExtra}` : ''}`}
     >
       {/* Header row: subject badge (left) + posted date (right)
           flexDirection: 'row' + justifyContent: 'space-between' puts them
@@ -71,6 +75,8 @@ export function PostCard({ post, onPress }: PostCardProps) {
           label={`${post.daysPerWeek} days/wk`}
         />
       </View>
+
+      {children}
 
       {/* Footer: salary (left) + chevron button (right) */}
       <View style={styles.footerRow}>

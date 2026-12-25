@@ -19,6 +19,9 @@ import { FilterChips } from '../../../components/tutor/FilterChips';
 import { FilterSheet } from '../../../components/tutor/FilterSheet';
 import { LoadingState } from '../../../components/tutor/LoadingState';
 import { PostCard } from '../../../components/tutor/PostCard';
+import { RecommendedList } from '../../../components/tutor/RecommendedList';
+import { SegmentedTabs } from '../../../components/tutor/SegmentedTabs';
+import type { Tab } from '../../../components/tutor/SegmentedTabs';
 import { useTuitionPosts } from '../../../hooks/useTuitionPosts';
 
 import {
@@ -30,7 +33,16 @@ import {
 } from '../../../constants/theme';
 import type { PostFilters, TuitionPost } from '../../../types/tutor';
 
+// Board / Recommended switch at the top of this screen (not a new bottom tab).
+type BoardView = 'board' | 'recommended';
+const VIEW_TABS: Tab<BoardView>[] = [
+  { key: 'board',       label: 'Board' },
+  { key: 'recommended', label: 'Recommended' },
+];
+
 export default function BoardScreen() {
+  const [view, setView] = useState<BoardView>('board');
+
   const {
     data,
     loading,
@@ -147,8 +159,17 @@ export default function BoardScreen() {
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Tuition Board</Text>
         <Text style={styles.headerSub}>Find your next student</Text>
+        <View style={styles.viewSwitch}>
+          <SegmentedTabs tabs={VIEW_TABS} activeTab={view} onTabChange={setView} />
+        </View>
       </View>
 
+      {view === 'recommended' ? (
+        // Recommended keeps its own state; the Board list below keeps its
+        // search and filters while hidden.
+        <RecommendedList />
+      ) : (
+      <>
       <View style={styles.searchRow}>
         <View style={styles.searchBox}>
           <Ionicons name="search-outline" size={18} color={Colors.textTertiary} style={styles.searchIcon} />
@@ -239,6 +260,8 @@ export default function BoardScreen() {
           }
         />
       )}
+      </>
+      )}
 
       <FilterSheet
         visible={filterSheetVisible}
@@ -273,6 +296,9 @@ const styles = StyleSheet.create({
     fontSize: Typography.base,
     color: Colors.textSecondary,
     marginTop: 2,
+  },
+  viewSwitch: {
+    marginTop: Spacing.md,
   },
   searchRow: {
     flexDirection: 'row',

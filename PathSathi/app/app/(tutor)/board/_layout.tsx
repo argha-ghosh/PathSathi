@@ -18,6 +18,13 @@ export default function BoardStackLayout() {
     >
       <Stack.Screen name="index" options={{ headerShown: false }} />
       <Stack.Screen
+        name="preferences"
+        options={{
+          title: 'Recommendation Preferences',
+          headerShown: true,
+        }}
+      />
+      <Stack.Screen
         name="[id]"
         options={{
           title: 'Tuition Detail',
