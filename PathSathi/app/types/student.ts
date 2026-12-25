@@ -112,17 +112,29 @@ export interface StudentApplication {
   appliedAt: string;
 }
 
-// Legacy shapes still referenced by untouched shared mock files so the
-// project typechecks; they carry no runtime behaviour. N1 (reviews) will
-// replace Review with the server-backed shape.
+// ── Reviews (N1) ────────────────────────────────────────────────
+// Server never returns studentId — only the reviewer's display name.
 export interface Review {
   id: string;
   tutorId: string;
-  studentId: string;
   studentName: string;
   rating: number;
   comment: string;
   createdAt: string;
+  // Legacy mock-only: the API never sends this. Stays optional so
+  // mocks/reviews.ts typechecks without modification.
+  studentId?: string;
+}
+
+// POST /api/tutors/:id/reviews response
+export interface SubmitReviewResponse {
+  review: Review;
+  rating: number;      // updated running average
+  reviewCount: number; // updated total
+}
+
+export interface CanReviewResponse {
+  allowed: boolean;
 }
 
 export type BookingStatus = 'pending' | 'confirmed' | 'cancelled';
