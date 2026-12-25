@@ -12,11 +12,14 @@
 import type {
     Application,
     Category,
+    DocType,
+    PickedFile,
     PostFilters,
     TuitionPost,
+    TutorDocument,
     TutorProfile,
 } from '../types/tutor';
-import { ApiError, apiClient, IS_REAL_API } from './api';
+import { API_BASE_URL, ApiError, apiClient, IS_REAL_API } from './api';
 
 // Stops a request from going to an empty base URL and explains why.
 function requireApiUrl(): void {
@@ -130,6 +133,58 @@ export async function getMyApplications(): Promise<Application[]> {
   requireApiUrl();
   const { data } = await apiClient.get<Application[]>('/api/applications/mine');
   return data;
+}
+
+// ── Verification documents ────────────────────────────────────────────────
+
+// GET /api/tutors/me/documents — mine only, newest first.
+export async function getMyDocuments(): Promise<TutorDocument[]> {
+  requireApiUrl();
+  const { data } = await apiClient.get<TutorDocument[]>('/api/tutors/me/documents');
+  return data;
+}
+
+// POST /api/tutors/me/documents — multipart/form-data with "file" + "docType".
+// apiClient sends JSON by default, so for this call we:
+//   - set Content-Type to multipart/form-data (React Native adds the boundary)
+//   - stop axios from turning the FormData into JSON (transformRequest)
+//   - allow 60 s instead of 15 s, because photos can be slow on mobile data
+// 400 → bad type / missing file, 413 → larger than 5 MB.
+export async function uploadDocument(
+  file: PickedFile,
+  docType: DocType,
+): Promise<TutorDocument> {
+  requireApiUrl();
+  const form = new FormData();
+  form.append('docType', docType);
+  // React Native's FormData accepts { uri, name, type } for a file on the phone.
+  form.append('file', {
+    uri:  file.uri,
+    name: file.name,
+    type: file.mimeType,
+  } as unknown as Blob);
+
+  const { data } = await apiClient.post<TutorDocument>(
+    '/api/tutors/me/documents',
+    form,
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      transformRequest: (body) => body,
+      timeout: 60_000,
+    },
+  );
+  return data;
+}
+
+// DELETE /api/tutors/me/documents/:id — 204, only while pending (409 otherwise).
+export async function deleteDocument(id: string): Promise<void> {
+  requireApiUrl();
+  await apiClient.delete(`/api/tutors/me/documents/${id}`);
+}
+
+// Turns the server's relative "/api/files/<token>" into a full URL.
+export function toFullFileUrl(fileUrl: string): string {
+  return `${API_BASE_URL}${fileUrl}`;
 }
 
 // DELETE /api/applications/:id

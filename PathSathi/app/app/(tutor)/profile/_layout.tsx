@@ -25,6 +25,13 @@ export default function ProfileStackLayout() {
           headerShown: true,
         }}
       />
+      <Stack.Screen
+        name="documents"
+        options={{
+          title: 'Verification Documents',
+          headerShown: true,
+        }}
+      />
     </Stack>
   );
 }

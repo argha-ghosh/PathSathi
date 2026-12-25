@@ -172,6 +172,19 @@ export default function ProfileScreen() {
             data.verification.reason && (
               <RejectionBox reason={data.verification.reason} />
             )}
+          {/* Opens the Verification Documents screen (upload NID, student ID, certificate) */}
+          <TouchableOpacity
+            style={styles.documentsButton}
+            onPress={() => router.push('/(tutor)/profile/documents')}
+            activeOpacity={0.85}
+            accessibilityLabel="Verification Documents"
+            accessibilityHint="Upload or view your NID, student ID and certificates"
+            accessibilityRole="button"
+          >
+            <Ionicons name="document-attach-outline" size={16} color={Colors.primary} />
+            <Text style={styles.documentsButtonText}>Verification Documents</Text>
+            <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
+          </TouchableOpacity>
         </View>
         <ProfileSection title="Subjects">
           <ChipList
@@ -420,6 +433,24 @@ const styles = StyleSheet.create({
   },
   verifyButtonTextRejected: {
     color: Colors.rejected,
+  },
+  documentsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.xs,
+    minHeight: TouchTarget,
+    marginTop: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  documentsButtonText: {
+    flex: 1,
+    fontSize: Typography.sm,
+    fontWeight: Typography.semiBold,
+    color: Colors.primary,
   },
   name: {
     fontSize: Typography['2xl'],
