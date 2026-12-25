@@ -1005,4 +1005,256 @@ router.delete(
   },
 );
 
+// ══════════════════════════════════════════════════════════════════
+// Preferences and recommended tuitions (N2)
+// ══════════════════════════════════════════════════════════════════
+
+const MAX_PREF_SALARY = 10_000_000;   // keeps values well inside NUMERIC(10,2)
+
+/** Map a tutor_preferences row to the client shape (NUMERIC → number). */
+function formatPreferences(row) {
+  return {
+    subjects:    row.subjects     ?? [],
+    classLevels: row.class_levels ?? [],
+    areas:       row.areas        ?? [],
+    minSalary:   row.min_salary !== null && row.min_salary !== undefined
+                   ? Number(row.min_salary)
+                   : null,
+  };
+}
+
+/**
+ * Check one string-array field from the body.
+ * Returns { value } on success or { error } with a message for the 400.
+ *   - must be an array (or missing when optional → [])
+ *   - every item a non-empty string after trimming
+ *   - no duplicates
+ */
+function readStringArray(raw, field, { required }) {
+  if (raw === undefined || raw === null) {
+    return required
+      ? { error: `${field} must have at least one item.` }
+      : { value: [] };
+  }
+  if (!Array.isArray(raw)) {
+    return { error: `${field} must be an array of strings.` };
+  }
+  const value = [];
+  for (const item of raw) {
+    if (typeof item !== 'string' || item.trim() === '') {
+      return { error: `${field} must contain only non-empty strings.` };
+    }
+    const trimmed = item.trim();
+    if (value.includes(trimmed)) {
+      return { error: `${field} must not contain duplicates ("${trimmed}").` };
+    }
+    value.push(trimmed);
+  }
+  if (required && value.length === 0) {
+    return { error: `${field} must have at least one item.` };
+  }
+  return { value };
+}
+
+// ── GET /api/tutors/me/preferences ────────────────────────────────
+// My saved preferences, or null if I have never saved any.
+
+router.get(
+  '/tutors/me/preferences',
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT subjects, class_levels, areas, min_salary
+         FROM tutor_preferences
+         WHERE tutor_id = $1`,
+        [req.user.id],
+      );
+      return res.json(rows.length > 0 ? formatPreferences(rows[0]) : null);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── PUT /api/tutors/me/preferences ────────────────────────────────
+// Body: { subjects, classLevels?, areas?, minSalary? }
+//   subjects    – at least one
+//   classLevels – optional array
+//   areas       – optional array
+//   minSalary   – optional: null / "" / missing, or a number ≥ 0
+// Inserts the row the first time, updates it after that (ON CONFLICT).
+// 400 – invalid data.  200 – the saved values.
+
+router.put(
+  '/tutors/me/preferences',
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    const body = req.body ?? {};
+
+    const subjects    = readStringArray(body.subjects,    'subjects',    { required: true });
+    if (subjects.error)    return next(createError(400, 'VALIDATION_ERROR', subjects.error));
+    const classLevels = readStringArray(body.classLevels, 'classLevels', { required: false });
+    if (classLevels.error) return next(createError(400, 'VALIDATION_ERROR', classLevels.error));
+    const areas       = readStringArray(body.areas,       'areas',       { required: false });
+    if (areas.error)       return next(createError(400, 'VALIDATION_ERROR', areas.error));
+
+    // minSalary: empty means "no minimum" (stored as NULL)
+    let minSalary = null;
+    const rawSalary = body.minSalary;
+    if (rawSalary !== undefined && rawSalary !== null && rawSalary !== '') {
+      if (typeof rawSalary !== 'number' || !Number.isFinite(rawSalary) || rawSalary < 0) {
+        return next(createError(400, 'VALIDATION_ERROR',
+          'minSalary must be empty or a number that is zero or more.'));
+      }
+      if (rawSalary > MAX_PREF_SALARY) {
+        return next(createError(400, 'VALIDATION_ERROR',
+          `minSalary must not exceed ${MAX_PREF_SALARY}.`));
+      }
+      minSalary = rawSalary;
+    }
+
+    try {
+      // One statement for first save and later saves: if a row for this
+      // tutor already exists, ON CONFLICT turns the INSERT into an UPDATE.
+      const { rows } = await pool.query(
+        `INSERT INTO tutor_preferences
+           (tutor_id, subjects, class_levels, areas, min_salary, updated_at)
+         VALUES ($1, $2, $3, $4, $5, NOW())
+         ON CONFLICT (tutor_id) DO UPDATE SET
+           subjects     = EXCLUDED.subjects,
+           class_levels = EXCLUDED.class_levels,
+           areas        = EXCLUDED.areas,
+           min_salary   = EXCLUDED.min_salary,
+           updated_at   = NOW()
+         RETURNING subjects, class_levels, areas, min_salary`,
+        [req.user.id, subjects.value, classLevels.value, areas.value, minSalary],
+      );
+      return res.json(formatPreferences(rows[0]));
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── GET /api/tutors/me/recommendations?page=&limit= ───────────────
+// Open posts that match my preferences, best match first.
+//
+// A post is a candidate when:
+//   - it is open
+//   - its subject is one of my subjects (required)
+//   - I have NOT applied to it yet (NOT EXISTS)
+//
+// Score (computed in SQL), one point each:
+//   subject       – always 1 (every candidate matches a subject)
+//   class level   – post's class level is in my classLevels
+//   area          – post's area is in my areas
+//   salary        – post's salary ≥ my minSalary
+// A preference I left empty can never match, and it is not counted in
+// maxScore either, so maxScore = 1 + (number of optional preferences set).
+//
+// Order: score high → low, then newest, then id (stable paging).
+// Response: { items, total, maxScore, hasPreferences }
+//   items[] = normal post + matchScore + matched (e.g. ["subject","area"])
+
+// The FROM / WHERE part is shared by the COUNT query and the page query,
+// so both always agree on which posts count.
+//   $1 = my user id
+const RECOMMENDATION_FROM_WHERE = `
+  FROM tuition_posts tp
+  JOIN users u            ON u.id = tp.student_id
+  JOIN tutor_preferences p ON p.tutor_id = $1
+  WHERE tp.status = 'open'
+    AND tp.subject = ANY(p.subjects)
+    AND NOT EXISTS (
+      SELECT 1
+      FROM applications a
+      WHERE a.post_id  = tp.id
+        AND a.tutor_id = $1
+    )`;
+
+router.get(
+  '/tutors/me/recommendations',
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    // ── Paging: default 20, max 50 ─────────────────────────────────
+    const page  = parseInt(req.query.page  ?? '1',  10);
+    const limit = parseInt(req.query.limit ?? '20', 10);
+    if (!Number.isFinite(page) || page < 1) {
+      return next(createError(400, 'VALIDATION_ERROR', 'page must be a positive integer.'));
+    }
+    if (!Number.isFinite(limit) || limit < 1 || limit > 50) {
+      return next(createError(400, 'VALIDATION_ERROR', 'limit must be between 1 and 50.'));
+    }
+    const tutorId = req.user.id;
+
+    try {
+      // ── My preferences decide everything else ─────────────────────
+      const { rows: prefRows } = await pool.query(
+        `SELECT subjects, class_levels, areas, min_salary
+         FROM tutor_preferences
+         WHERE tutor_id = $1`,
+        [tutorId],
+      );
+      const prefs = prefRows.length > 0 ? formatPreferences(prefRows[0]) : null;
+
+      if (!prefs || prefs.subjects.length === 0) {
+        return res.json({ items: [], total: 0, maxScore: 0, hasPreferences: false });
+      }
+
+      // Subject always counts; the others only if I set them.
+      const maxScore = 1
+        + (prefs.classLevels.length > 0 ? 1 : 0)
+        + (prefs.areas.length       > 0 ? 1 : 0)
+        + (prefs.minSalary !== null     ? 1 : 0);
+
+      // ── How many posts match in total (for "Load more") ───────────
+      const { rows: countRows } = await pool.query(
+        `SELECT COUNT(*) AS total ${RECOMMENDATION_FROM_WHERE}`,
+        [tutorId],
+      );
+      const total = parseInt(countRows[0].total, 10);
+
+      // ── One page, scored and sorted in SQL ────────────────────────
+      const { rows } = await pool.query(
+        `SELECT
+           tp.id, tp.title, tp.subject, tp.class_level, tp.area, tp.salary,
+           tp.days_per_week, tp.details, tp.status, tp.created_at,
+           u.name AS guardian_name,
+           (tp.class_level = ANY(p.class_levels))                       AS class_match,
+           (tp.area        = ANY(p.areas))                              AS area_match,
+           (p.min_salary IS NOT NULL AND tp.salary >= p.min_salary)     AS salary_match,
+           1
+             + (tp.class_level = ANY(p.class_levels))::int
+             + (tp.area        = ANY(p.areas))::int
+             + (p.min_salary IS NOT NULL AND tp.salary >= p.min_salary)::int
+                                                                        AS match_score
+         ${RECOMMENDATION_FROM_WHERE}
+         ORDER BY match_score DESC, tp.created_at DESC, tp.id
+         LIMIT $2 OFFSET $3`,
+        [tutorId, limit, (page - 1) * limit],
+      );
+
+      const items = rows.map((row) => {
+        const matched = ['subject'];
+        if (row.class_match)  matched.push('classLevel');
+        if (row.area_match)   matched.push('area');
+        if (row.salary_match) matched.push('salary');
+        return {
+          ...formatPost(row),
+          matchScore: Number(row.match_score),
+          matched,
+        };
+      });
+
+      return res.json({ items, total, maxScore, hasPreferences: true });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
 module.exports = router;

@@ -15,8 +15,10 @@ import type {
     DocType,
     PickedFile,
     PostFilters,
+    RecommendationsPage,
     TuitionPost,
     TutorDocument,
+    TutorPreferences,
     TutorProfile,
 } from '../types/tutor';
 import { API_BASE_URL, ApiError, apiClient, IS_REAL_API } from './api';
@@ -180,6 +182,40 @@ export async function uploadDocument(
 export async function deleteDocument(id: string): Promise<void> {
   requireApiUrl();
   await apiClient.delete(`/api/tutors/me/documents/${id}`);
+}
+
+// ── Preferences and recommendations ──────────────────────────────────────
+
+// GET /api/tutors/me/preferences — null if I have never saved any.
+export async function getMyPreferences(): Promise<TutorPreferences | null> {
+  requireApiUrl();
+  const { data } = await apiClient.get<TutorPreferences | null>('/api/tutors/me/preferences');
+  return data ?? null;
+}
+
+// PUT /api/tutors/me/preferences — 200 with the saved values, 400 if invalid.
+export async function saveMyPreferences(prefs: TutorPreferences): Promise<TutorPreferences> {
+  requireApiUrl();
+  const { data } = await apiClient.put<TutorPreferences>('/api/tutors/me/preferences', {
+    subjects:    prefs.subjects,
+    classLevels: prefs.classLevels,
+    areas:       prefs.areas,
+    minSalary:   prefs.minSalary,
+  });
+  return data;
+}
+
+// GET /api/tutors/me/recommendations?page=&limit= (limit max 50)
+export async function getRecommendations(
+  page = 1,
+  limit = 20,
+): Promise<RecommendationsPage> {
+  requireApiUrl();
+  const { data } = await apiClient.get<RecommendationsPage>(
+    '/api/tutors/me/recommendations',
+    { params: { page, limit } },
+  );
+  return data;
 }
 
 // Turns the server's relative "/api/files/<token>" into a full URL.

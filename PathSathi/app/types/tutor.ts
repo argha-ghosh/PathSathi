@@ -76,6 +76,33 @@ export interface PickedFile {
   kind: 'image' | 'pdf';
 }
 
+// ── Preferences and recommended tuitions ────────────────────────────────
+
+// GET / PUT /api/tutors/me/preferences
+export interface TutorPreferences {
+  subjects: string[];      // at least one
+  classLevels: string[];   // empty = any class level
+  areas: string[];         // empty = any area
+  minSalary: number | null; // null = no minimum
+}
+
+// Which preference a post matched.
+export type MatchKey = 'subject' | 'classLevel' | 'area' | 'salary';
+
+// A normal post plus how well it matches my preferences.
+export interface RecommendedPost extends TuitionPost {
+  matchScore: number;     // 1..maxScore
+  matched: MatchKey[];    // e.g. ['subject', 'area']
+}
+
+// GET /api/tutors/me/recommendations
+export interface RecommendationsPage {
+  items: RecommendedPost[];
+  total: number;
+  maxScore: number;        // 1 + number of optional preferences I set
+  hasPreferences: boolean; // false → I have never saved preferences
+}
+
 // One row from GET /api/categories.
 export interface Category {
   id: string;
