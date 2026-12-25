@@ -8,11 +8,14 @@
 // throws a clear CONFIG_ERROR that the screens surface with Retry.
 
 import type {
+  CanReviewResponse,
   CreatePostPayload,
+  Review,
   StudentApplication,
   StudentApplicationStatus,
   StudentPostStatus,
   StudentTuitionPost,
+  SubmitReviewResponse,
   TutorFilters,
   TutorProfilePublic,
   TutorsPage,
@@ -138,4 +141,50 @@ export async function saveTutor(tutorId: string): Promise<TutorProfilePublic> {
 export async function unsaveTutor(tutorId: string): Promise<void> {
   requireApiUrl();
   await apiClient.delete(`/api/saved-tutors/${tutorId}`);
+}
+
+// ── Reports (N2) ──────────────────────────────────────────────────
+
+// POST /api/reports — file a report against a tutor.
+export async function submitReport(payload: import('../types/student').CreateReportPayload): Promise<import('../types/student').Report> {
+  requireApiUrl();
+  const { data } = await apiClient.post<import('../types/student').Report>('/api/reports', payload);
+  return data;
+}
+
+// GET /api/reports/mine — my own reports, newest first.
+export async function getMyReports(): Promise<import('../types/student').Report[]> {
+  requireApiUrl();
+  const { data } = await apiClient.get<import('../types/student').Report[]>('/api/reports/mine');
+  return data;
+}
+
+// GET /api/tutors/:id/reviews — list of reviews, newest first.
+export async function getTutorReviews(tutorId: string): Promise<Review[]> {
+  requireApiUrl();
+  const { data } = await apiClient.get<Review[]>(`/api/tutors/${tutorId}/reviews`);
+  return data;
+}
+
+// GET /api/tutors/:id/can-review — whether the logged-in student may submit.
+export async function canReviewTutor(tutorId: string): Promise<CanReviewResponse> {
+  requireApiUrl();
+  const { data } = await apiClient.get<CanReviewResponse>(`/api/tutors/${tutorId}/can-review`);
+  return data;
+}
+
+// POST /api/tutors/:id/reviews — submit a review.
+// Returns the new review plus updated aggregate { rating, reviewCount }.
+// 400 bad input, 403 no accepted app, 409 already reviewed.
+export async function submitReview(
+  tutorId: string,
+  rating: number,
+  comment: string,
+): Promise<SubmitReviewResponse> {
+  requireApiUrl();
+  const { data } = await apiClient.post<SubmitReviewResponse>(
+    `/api/tutors/${tutorId}/reviews`,
+    { rating, comment },
+  );
+  return data;
 }

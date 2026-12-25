@@ -36,6 +36,12 @@ const TABS: TabConfig[] = [
     iconActive: 'bookmark',
   },
   {
+    name: 'reports',
+    title: 'Reports',
+    icon: 'flag-outline',
+    iconActive: 'flag',
+  },
+  {
     name: 'profile',
     title: 'Profile',
     icon: 'person-outline',

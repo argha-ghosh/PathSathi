@@ -17,9 +17,11 @@
 //   POST   /api/saved-tutors
 //   DELETE /api/saved-tutors/:tutorId              (validateId.param('tutorId'))
 //
-// Deferred to later branches (kept out of this file until then):
-//   GET/POST /api/tutors/:id/reviews   → N1 (feature/student-reviews)
-//   POST /api/reports, GET /api/reports/mine → N2 (feature/student-reports)
+//   GET    /api/tutors/:id/reviews              (validateId guards :id)
+//   POST   /api/tutors/:id/reviews              (validateId guards :id)
+//   GET    /api/tutors/:id/can-review            (validateId guards :id)
+//   POST   /api/reports
+//   GET    /api/reports/mine
 //
 // Rules:
 //   - Auth goes on each individual route, never on router.use().
@@ -833,6 +835,336 @@ router.delete(
         return next(createError(404, 'NOT_FOUND', 'Saved tutor not found.'));
       }
       return res.status(204).send();
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ══════════════════════════════════════════════════════════════════
+// Reviews (N1)
+// ══════════════════════════════════════════════════════════════════
+
+/**
+ * Map one reviews row into the client shape.
+ * student_id is intentionally omitted — callers only need the name.
+ */
+function formatReview(row) {
+  return {
+    id:          row.id,
+    tutorId:     row.tutor_id,
+    studentName: row.student_name,
+    rating:      Number(row.rating),
+    comment:     row.comment ?? '',
+    createdAt:   toIso(row.created_at),
+  };
+}
+
+// ── GET /api/tutors/:id/reviews ───────────────────────────────────
+// Public list of reviews for one approved tutor, newest first.
+// 404 if the tutor does not exist or is not approved.
+
+router.get(
+  '/tutors/:id/reviews',
+  validateId,
+  requireAuth,
+  requireRole('student'),
+  async (req, res, next) => {
+    try {
+      // Confirm the tutor exists and is approved.
+      const { rows: tutorRows } = await pool.query(
+        `SELECT u.id FROM users u
+         JOIN tutor_profiles tp ON tp.user_id = u.id
+         WHERE u.id = $1
+           AND u.role = 'tutor'
+           AND tp.verification_status = 'approved'`,
+        [req.params.id],
+      );
+      if (tutorRows.length === 0) {
+        return next(createError(404, 'NOT_FOUND', 'Tutor not found.'));
+      }
+
+      const { rows } = await pool.query(
+        `SELECT r.id, r.tutor_id, r.rating, r.comment, r.created_at,
+                u.name AS student_name
+         FROM reviews r
+         JOIN users u ON u.id = r.student_id
+         WHERE r.tutor_id = $1
+         ORDER BY r.created_at DESC, r.id`,
+        [req.params.id],
+      );
+
+      return res.json(rows.map(formatReview));
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── GET /api/tutors/:id/can-review ────────────────────────────────
+// Returns { allowed: boolean } so the client can show or hide the form
+// before the student tries to submit.
+// allowed = true when ALL of:
+//   - the student has an accepted application from this tutor
+//   - the student has not already reviewed this tutor
+
+router.get(
+  '/tutors/:id/can-review',
+  validateId,
+  requireAuth,
+  requireRole('student'),
+  async (req, res, next) => {
+    try {
+      // Check accepted application from this tutor on any of this student's posts.
+      const { rows: appRows } = await pool.query(
+        `SELECT a.id FROM applications a
+         JOIN tuition_posts tp ON tp.id = a.post_id
+         WHERE a.tutor_id  = $1
+           AND tp.student_id = $2
+           AND a.status    = 'accepted'
+         LIMIT 1`,
+        [req.params.id, req.user.id],
+      );
+      if (appRows.length === 0) {
+        return res.json({ allowed: false });
+      }
+
+      // Check whether the student already reviewed this tutor.
+      const { rows: revRows } = await pool.query(
+        `SELECT id FROM reviews WHERE tutor_id = $1 AND student_id = $2 LIMIT 1`,
+        [req.params.id, req.user.id],
+      );
+
+      return res.json({ allowed: revRows.length === 0 });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── POST /api/tutors/:id/reviews ──────────────────────────────────
+// Submit a review for one approved tutor.
+// Body: { rating: 1–5, comment: 10–500 chars }
+//
+// Guards (server-side, in order):
+//   404 – tutor not found or not approved
+//   403 – no accepted application from this tutor on any of my posts
+//   409 – already reviewed (UNIQUE(tutor_id, student_id), PG 23505)
+//   400 – rating or comment out of range
+//   201 – created; body is the new Review plus updated { rating, reviewCount }
+
+router.post(
+  '/tutors/:id/reviews',
+  validateId,
+  requireAuth,
+  requireRole('student'),
+  validate.body(['rating', 'comment']),
+  async (req, res, next) => {
+    const tutorId   = req.params.id;
+    const studentId = req.user.id;
+
+    // ── Validate body ─────────────────────────────────────────────
+    const rating = Number(req.body.rating);
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Rating must be an integer between 1 and 5.'));
+    }
+    const comment = typeof req.body.comment === 'string' ? req.body.comment.trim() : '';
+    if (comment.length < 10) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Comment must be at least 10 characters.'));
+    }
+    if (comment.length > 500) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Comment must be at most 500 characters.'));
+    }
+
+    try {
+      // ── 404: tutor must exist and be approved ─────────────────
+      const { rows: tutorRows } = await pool.query(
+        `SELECT u.id FROM users u
+         JOIN tutor_profiles tp ON tp.user_id = u.id
+         WHERE u.id = $1
+           AND u.role = 'tutor'
+           AND tp.verification_status = 'approved'`,
+        [tutorId],
+      );
+      if (tutorRows.length === 0) {
+        return next(createError(404, 'NOT_FOUND', 'Tutor not found.'));
+      }
+
+      // ── 403: must have an accepted application from this tutor ─
+      const { rows: appRows } = await pool.query(
+        `SELECT a.id FROM applications a
+         JOIN tuition_posts tp ON tp.id = a.post_id
+         WHERE a.tutor_id   = $1
+           AND tp.student_id = $2
+           AND a.status     = 'accepted'
+         LIMIT 1`,
+        [tutorId, studentId],
+      );
+      if (appRows.length === 0) {
+        return next(createError(403, 'FORBIDDEN',
+          'You can only review a tutor who has been accepted on one of your posts.'));
+      }
+
+      // ── Insert (409 caught as PG 23505) ───────────────────────
+      let newRow;
+      try {
+        const { rows } = await pool.query(
+          `INSERT INTO reviews (tutor_id, student_id, rating, comment)
+           VALUES ($1, $2, $3, $4)
+           RETURNING id, tutor_id, student_id, rating, comment, created_at`,
+          [tutorId, studentId, rating, comment],
+        );
+        newRow = rows[0];
+      } catch (insertErr) {
+        if (insertErr.code === '23505') {
+          return next(createError(409, 'ALREADY_REVIEWED',
+            'You have already reviewed this tutor.'));
+        }
+        throw insertErr;
+      }
+
+      // ── Re-compute running average for the response ───────────
+      const { rows: aggRows } = await pool.query(
+        `SELECT COUNT(*) AS review_count, AVG(rating) AS avg_rating
+         FROM reviews WHERE tutor_id = $1`,
+        [tutorId],
+      );
+      const reviewCount = parseInt(aggRows[0].review_count, 10);
+      const avgRating   = Math.round(Number(aggRows[0].avg_rating) * 10) / 10;
+
+      // Fetch the student name for the formatted review.
+      const { rows: nameRows } = await pool.query(
+        `SELECT name FROM users WHERE id = $1`,
+        [studentId],
+      );
+
+      return res.status(201).json({
+        review: formatReview({ ...newRow, student_name: nameRows[0].name }),
+        rating:      avgRating,
+        reviewCount,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ══════════════════════════════════════════════════════════════════
+// Reports (N2)
+// ══════════════════════════════════════════════════════════════════
+
+// Valid reasons a student can submit.
+const REPORT_REASONS = [
+  'fake_profile',
+  'scam_or_advance_fee',
+  'inappropriate_content',
+  'other',
+];
+
+function formatReport(row) {
+  return {
+    id:         row.id,
+    targetType: row.target_type,
+    targetId:   row.target_id,
+    reason:     row.reason,
+    details:    row.details ?? null,
+    status:     row.status,
+    createdAt:  toIso(row.created_at),
+  };
+}
+
+// ── POST /api/reports ─────────────────────────────────────────────
+// File a report against a tutor (targetType must be "user").
+// Body: { targetType, targetId, reason, details? }
+//
+// Error cases:
+//   400 – missing/invalid fields, or "other" with details < 10 chars
+//   404 – target is not an existing tutor
+//   409 – student already has an open report on this tutor
+//       (caught as PG 23505 from the partial UNIQUE index in migration 101)
+//   201 – created; body is the new Report
+
+router.post(
+  '/reports',
+  requireAuth,
+  requireRole('student'),
+  validate.body(['targetType', 'targetId', 'reason']),
+  async (req, res, next) => {
+    const { targetType, targetId, reason } = req.body;
+    const details = typeof req.body.details === 'string' ? req.body.details.trim() : null;
+
+    // ── Validate fields ───────────────────────────────────────────
+    if (targetType !== 'user') {
+      return next(createError(400, 'VALIDATION_ERROR',
+        'targetType must be "user". Student reports can only target tutors.'));
+    }
+    if (typeof targetId !== 'string' || !UUID_RE.test(targetId)) {
+      return next(createError(400, 'VALIDATION_ERROR', 'targetId must be a UUID.'));
+    }
+    if (!REPORT_REASONS.includes(reason)) {
+      return next(createError(400, 'VALIDATION_ERROR',
+        `reason must be one of: ${REPORT_REASONS.join(', ')}.`));
+    }
+    if (reason === 'other') {
+      if (!details || details.length < 10) {
+        return next(createError(400, 'VALIDATION_ERROR',
+          'details must be at least 10 characters when reason is "other".'));
+      }
+    }
+
+    try {
+      // ── 404: target must be an active tutor ───────────────────
+      const { rows: tutorRows } = await pool.query(
+        `SELECT id FROM users WHERE id = $1 AND role = 'tutor'`,
+        [targetId],
+      );
+      if (tutorRows.length === 0) {
+        return next(createError(404, 'NOT_FOUND', 'The reported user is not a tutor.'));
+      }
+
+      // ── Insert (409 from partial UNIQUE index on open reports) ─
+      let newRow;
+      try {
+        const { rows } = await pool.query(
+          `INSERT INTO reports (reporter_id, target_type, target_id, reason, details)
+           VALUES ($1, $2, $3, $4, $5)
+           RETURNING id, target_type, target_id, reason, details, status, created_at`,
+          [req.user.id, targetType, targetId, reason, details],
+        );
+        newRow = rows[0];
+      } catch (insertErr) {
+        if (insertErr.code === '23505') {
+          return next(createError(409, 'ALREADY_REPORTED',
+            'You already have an open report against this tutor.'));
+        }
+        throw insertErr;
+      }
+
+      return res.status(201).json(formatReport(newRow));
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── GET /api/reports/mine ─────────────────────────────────────────
+// The calling student's own reports, newest first.
+// Returns all statuses: open, actioned, dismissed, escalated.
+
+router.get(
+  '/reports/mine',
+  requireAuth,
+  requireRole('student'),
+  async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT id, target_type, target_id, reason, details, status, created_at
+         FROM reports
+         WHERE reporter_id = $1
+         ORDER BY created_at DESC, id`,
+        [req.user.id],
+      );
+      return res.json(rows.map(formatReport));
     } catch (err) {
       return next(err);
     }
