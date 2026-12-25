@@ -1,33 +1,49 @@
 // middleware/validateId.js
-// Guards any route that has an :id parameter.
-// If :id is not a valid UUID v4, calls next('route') to skip the current
-// route handler and fall through to the next matching route.
+// Guards any route that has a UUID id parameter.
 //
-// This prevents a literal path segment like "mine" or "board" from being
-// matched as an :id when the developer places a literal route after a param
-// route by mistake.  With validateId the router safely skips the :id handler
-// and keeps looking, so /api/posts/mine hits the correct GET /mine handler
-// instead of the GET /:id handler.
+// Accepts any UUID in standard 8-4-4-4-12 hex format (not only version 4),
+// because seed IDs use non-v4 UUIDs such as a0000000-0000-0000-0000-000000000003.
 //
-// Usage (place it immediately before the handler for the :id route):
+// If the parameter is not a valid UUID, calls next('route') to skip the current
+// route handler and fall through to the next matching route.  This prevents a
+// literal path segment like "mine" or "pending" from being matched as :id when
+// a literal route is declared after a param route by mistake.
 //
-//   router.get('/mine', requireAuth, requireRole('student'), getMinePosts);
-//   router.get('/:id',  validateId,  requireAuth, getPostById);
+// Default usage — checks :id:
 //
-// If :id is not a UUID the request falls through to the next route.
-// If nothing else matches, Express returns 404 normally.
+//   router.get('/mine',  requireAuth, getMinePosts);
+//   router.get('/:id',   validateId,  requireAuth, getPostById);
+//
+// Named-param usage — checks any other param, e.g. :tutorId:
+//
+//   router.delete('/:tutorId', validateId.param('tutorId'), requireAuth, deleteSaved);
+//
+// In both cases, if the target param is not a UUID the handler is skipped and
+// Express keeps looking for a better match.
 
 'use strict';
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+// Accepts any UUID: 8-4-4-4-12 hex groups, any variant/version.
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// Default middleware: validates req.params.id
 function validateId(req, res, next) {
   const id = req.params.id;
   if (!id || !UUID_RE.test(id)) {
-    // Skip this route handler; keep looking for a better match.
     return next('route');
   }
   return next();
 }
+
+// Factory: validates any named param
+validateId.param = function (paramName) {
+  return function (req, res, next) {
+    const val = req.params[paramName];
+    if (!val || !UUID_RE.test(val)) {
+      return next('route');
+    }
+    return next();
+  };
+};
 
 module.exports = validateId;

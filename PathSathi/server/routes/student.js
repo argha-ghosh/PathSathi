@@ -1,24 +1,29 @@
 // routes/student.js
 // Student endpoints — router mounted at /api in server/index.js.
 // This file writes the full path for every route it owns.
+// All routes require login.
 //
 // OWNER: Samiul (migrations 100-199)
 //
 // Full paths this file owns:
-//   GET    /api/tutors                   browse approved tutors (public)
-//   GET    /api/tutors/:id               single tutor profile   (validateId guards :id)
-//   GET    /api/posts                    list open tuition posts
-//   GET    /api/posts/mine               my own posts  ← literal "mine" before /:id
-//   POST   /api/posts                    create a tuition post
-//   PATCH  /api/applications/:id/status  update application status (validateId guards :id)
-//   GET    /api/reports                  my submitted reports
-//   POST   /api/reports                  submit a report
-//   GET    /api/saved-tutors             my saved tutors
-//   POST   /api/saved-tutors             save a tutor
+//   GET    /api/tutors
+//   GET    /api/tutors/:id                      (validateId guards :id)
+//   POST   /api/posts
+//   GET    /api/posts/mine                      ← literal before /:id
+//   GET    /api/posts/:id/applications          (validateId guards :id)
+//   PATCH  /api/applications/:id/status         (validateId guards :id)
+//   GET    /api/saved-tutors
+//   POST   /api/saved-tutors
+//   DELETE /api/saved-tutors/:tutorId           (validateId.param('tutorId') guards :tutorId)
+//   GET    /api/tutors/:id/reviews              (validateId guards :id)
+//   POST   /api/tutors/:id/reviews              (validateId guards :id)
+//   POST   /api/reports
+//   GET    /api/reports/mine
 //
 // Rules:
 //   - Auth goes on each individual route, never on router.use().
-//   - Declare literal routes (e.g. /mine) before param routes (/:id).
+//   - Declare literal routes (e.g. /mine, /reports/mine) before param routes (/:id).
+//   - Use validateId.param('tutorId') for :tutorId params.
 
 'use strict';
 

@@ -1,19 +1,25 @@
 // routes/moderator.js
 // Moderator endpoints — router mounted at /api in server/index.js.
 // This file writes the full path for every route it owns.
+// All routes require login.
 //
 // OWNER: Shanjidul (migrations 300-399)
 //
 // Full paths this file owns:
-//   GET    /api/moderation/reports          list open reports
-//   GET    /api/moderation/reports/:id      single report  (validateId guards :id)
-//   POST   /api/moderation/reports/:id/action  act on a report
-//   POST   /api/moderation/warnings         issue a warning to a user
-//   GET    /api/moderation/warnings         list issued warnings
+//   GET    /api/moderation/tutors/pending              ← literal before /:id
+//   PATCH  /api/moderation/tutors/:id/verification     (validateId guards :id)
+//   GET    /api/moderation/reports
+//   PATCH  /api/moderation/reports/:id                 (validateId guards :id)
+//   GET    /api/moderation/history
+//   POST   /api/moderation/warnings
+//   GET    /api/moderation/users/:id/warnings          (validateId guards :id)
+//   PATCH  /api/moderation/warnings/:id/revoke         (validateId guards :id)
+//   GET    /api/moderation/documents
+//   PATCH  /api/moderation/documents/:id               (validateId guards :id)
 //
 // Rules:
 //   - Auth goes on each individual route, never on router.use().
-//   - Declare literal routes before param routes (/:id).
+//   - Declare literal routes (e.g. /history, /pending) before param routes (/:id).
 //   - Import validateId and use it before :id param handlers.
 
 'use strict';

@@ -68,8 +68,7 @@ PathSathi/               ← repo root
 
 ```bash
 git clone https://github.com/argha-ghosh/PathSathi.git
-cd PathSathi
-git checkout feature/starter
+cd PathSathi/PathSathi
 
 # App dependencies (run from app/)
 cd app
