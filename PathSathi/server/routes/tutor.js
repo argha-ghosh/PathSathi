@@ -19,6 +19,8 @@
 //   GET    /api/tutors/me/preferences
 //   PUT    /api/tutors/me/preferences
 //   GET    /api/tutors/me/recommendations
+//   GET    /api/tutors/me/notifications
+//   PATCH  /api/tutors/me/notifications/seen
 //
 // Rules:
 //   - Auth goes on each individual route, never on router.use().
@@ -1251,6 +1253,103 @@ router.get(
       });
 
       return res.json({ items, total, maxScore, hasPreferences: true });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ══════════════════════════════════════════════════════════════════
+// Accepted notifications
+// ══════════════════════════════════════════════════════════════════
+//
+// When a student accepts my application, the student route only sets
+// applications.status = 'accepted'. Migration 201 added tutor_seen_at:
+//   NULL  → I have not seen this acceptance yet → show a notification
+//   time  → I have seen it → no notification
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_SEEN_IDS = 50;
+
+// ── GET /api/tutors/me/notifications ──────────────────────────────
+// My accepted applications that I have not seen yet, newest first.
+// Response: { items: [{ applicationId, postId, postTitle, guardianName,
+//                       appliedAt }], count }
+
+router.get(
+  '/tutors/me/notifications',
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT a.id          AS application_id,
+                a.post_id,
+                a.created_at,
+                tp.title      AS post_title,
+                u.name        AS guardian_name
+         FROM applications a
+         JOIN tuition_posts tp ON tp.id = a.post_id
+         JOIN users u          ON u.id  = tp.student_id
+         WHERE a.tutor_id = $1
+           AND a.status = 'accepted'
+           AND a.tutor_seen_at IS NULL
+         ORDER BY a.created_at DESC, a.id`,
+        [req.user.id],
+      );
+
+      const items = rows.map((row) => ({
+        applicationId: row.application_id,
+        postId:        row.post_id,
+        postTitle:     row.post_title,
+        guardianName:  row.guardian_name,
+        appliedAt:     row.created_at instanceof Date
+                         ? row.created_at.toISOString()
+                         : row.created_at,
+      }));
+
+      return res.json({ items, count: items.length });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── PATCH /api/tutors/me/notifications/seen ───────────────────────
+// Body: { ids: [applicationId, ...] }  – the notifications the app showed.
+// Only those ids are marked, so an acceptance that arrives a second later
+// is not hidden before I see it. Only MY accepted applications change.
+// 400 – bad ids.  200 – { marked: <number of rows changed> }
+
+router.patch(
+  '/tutors/me/notifications/seen',
+  requireAuth,
+  requireRole('tutor'),
+  async (req, res, next) => {
+    const ids = req.body?.ids;
+
+    if (!Array.isArray(ids) || ids.length === 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'ids must be a non-empty array.'));
+    }
+    if (ids.length > MAX_SEEN_IDS) {
+      return next(createError(400, 'VALIDATION_ERROR',
+        `ids must not have more than ${MAX_SEEN_IDS} items.`));
+    }
+    if (!ids.every((id) => typeof id === 'string' && UUID_RE.test(id))) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Every id must be a valid UUID.'));
+    }
+
+    try {
+      const { rowCount } = await pool.query(
+        `UPDATE applications
+         SET tutor_seen_at = NOW()
+         WHERE id = ANY($1::uuid[])
+           AND tutor_id = $2
+           AND status = 'accepted'
+           AND tutor_seen_at IS NULL`,
+        [ids, req.user.id],
+      );
+      return res.json({ marked: rowCount });
     } catch (err) {
       return next(err);
     }
