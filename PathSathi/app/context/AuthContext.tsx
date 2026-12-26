@@ -141,6 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 name:  data.name,
                 role:  data.role,
                 phone: data.phone,
+                photo: data.photo ?? null,
               };
               if (mountedRef.current) dispatch({ type: 'RESTORE', user: freshUser });
               return;
