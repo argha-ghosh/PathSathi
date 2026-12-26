@@ -504,7 +504,7 @@ function CreatePostModal({
     if (!form.minSalary || !Number.isFinite(min) || min <= 0) e.minSalary = 'Enter a valid minimum salary.';
     if (!form.maxSalary || !Number.isFinite(max) || max <= 0) e.maxSalary = 'Enter a valid maximum salary.';
     if (Number.isFinite(min) && Number.isFinite(max) && max < min) e.maxSalary = 'Max salary must be at least the min salary.';
-    if (!form.description.trim() || form.description.trim().length < 20) e.description = 'Description must be at least 20 characters.';
+    if (!form.description.trim() || form.description.trim().length < 6) e.description = 'Description must be at least 6 characters.';
     setErrors(e);
     return Object.keys(e).length === 0;
   }

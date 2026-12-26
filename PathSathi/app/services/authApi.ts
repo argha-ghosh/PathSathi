@@ -1,6 +1,6 @@
 // services/authApi.ts
-// Mock auth service – login, register, logout for both tutor and student roles.
-// Swap internals for real API calls later without touching any screen.
+// Auth service — login, register, logout for all roles.
+// Real API calls when EXPO_PUBLIC_API_URL is set; in-memory mock otherwise.
 
 import {
   USERS_STORE,
@@ -9,6 +9,7 @@ import {
   type MockUser,
 } from '../mocks/authStore';
 import { PROFILE_STORE } from '../mocks/tutorProfile';
+import { IS_REAL_API } from './api';
 
 function delay(ms = 600): Promise<void> {
   return new Promise((res) => setTimeout(res, ms));
@@ -146,18 +147,35 @@ export async function logout(): Promise<void> {
 
 // PUT /auth/profile
 export async function updateProfile(
-  id: string,
+  _id: string,
   data: { name: string; phone?: string },
 ): Promise<AuthUser> {
+  // Real API path — ignore the passed id; the server derives identity from the JWT.
+  if (IS_REAL_API) {
+    const { apiClient } = await import('./api');
+    const { data: updated } = await apiClient.put('/api/auth/profile', {
+      name:  data.name,
+      phone: data.phone ?? '',
+    });
+    return {
+      id:    updated.id,
+      email: updated.email,
+      name:  updated.name,
+      role:  updated.role,
+      phone: updated.phone ?? undefined,
+    };
+  }
+
+  // Mock path (no real server)
   await delay(500);
-  const { updateUserById, findUserById } = await import('../mocks/authStore');
-  const updated = updateUserById(id, data);
+  const { updateUserById } = await import('../mocks/authStore');
+  const updated = updateUserById(_id, data);
   if (!updated) throw new AuthError('User not found.');
   return {
-    id: updated.id,
+    id:    updated.id,
     email: updated.email,
-    name: updated.name,
-    role: updated.role,
+    name:  updated.name,
+    role:  updated.role,
     phone: updated.phone,
   };
 }
