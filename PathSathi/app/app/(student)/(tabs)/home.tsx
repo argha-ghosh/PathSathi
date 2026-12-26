@@ -109,7 +109,7 @@ export default function StudentHomeScreen() {
       {/* ── Post a requirement CTA ── */}
       <Pressable
         style={styles.ctaBanner}
-        onPress={() => router.push('/(student)/posts' as never)}
+        onPress={() => router.push('/(student)/(tabs)/posts?create=1' as never)}
         accessibilityRole="button"
         accessibilityLabel="Post a tuition requirement"
       >

@@ -9,7 +9,7 @@
 // text because areas are not a managed category. The bookings tab and its
 // mock code are gone — booking was outside the approved scope.
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -25,7 +25,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useMyPosts } from '../../../hooks/useMyPosts';
@@ -66,6 +66,18 @@ export default function MyPostsScreen() {
   const [refreshing, setRefreshing] = useState(false);
 
   const applicantsPost = applicantsPostId ? list.find((p) => p.id === applicantsPostId) ?? null : null;
+
+  const params = useLocalSearchParams<{ create?: string }>();
+
+  useEffect(() => {
+    if (params.create === '1') {
+      clearCreateError();
+      setShowCreateModal(true);
+
+      // Remove the query parameter after opening
+      router.setParams({ create: undefined });
+    }
+  }, [params.create]);
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -377,19 +389,23 @@ function ApplicantsModal({
                   </View>
                   <View style={[
                     modalStyles.statusBadge,
-                    { backgroundColor: app.status === 'pending'
-                      ? Colors.pendingSurface
-                      : app.status === 'accepted'
-                      ? Colors.acceptedSurface
-                      : Colors.rejectedSurface }
+                    {
+                      backgroundColor: app.status === 'pending'
+                        ? Colors.pendingSurface
+                        : app.status === 'accepted'
+                          ? Colors.acceptedSurface
+                          : Colors.rejectedSurface
+                    }
                   ]}>
                     <Text style={[
                       modalStyles.statusText,
-                      { color: app.status === 'pending'
-                        ? Colors.pending
-                        : app.status === 'accepted'
-                        ? Colors.accepted
-                        : Colors.rejected }
+                      {
+                        color: app.status === 'pending'
+                          ? Colors.pending
+                          : app.status === 'accepted'
+                            ? Colors.accepted
+                            : Colors.rejected
+                      }
                     ]}>
                       {app.status.charAt(0).toUpperCase() + app.status.slice(1)}
                     </Text>

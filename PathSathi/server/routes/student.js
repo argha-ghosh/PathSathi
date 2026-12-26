@@ -433,8 +433,8 @@ router.post(
       return next(createError(400, 'VALIDATION_ERROR', 'Maximum salary must be at least the minimum salary.'));
     }
     const description = typeof b.description === 'string' ? b.description.trim() : '';
-    if (description.length < 20 || description.length > 2000) {
-      return next(createError(400, 'VALIDATION_ERROR', 'Description must be 20–2000 characters.'));
+    if (description.length < 6 || description.length > 2000) {
+      return next(createError(400, 'VALIDATION_ERROR', 'Description must be 6–2000 characters.'));
     }
 
     // ── Optional fields from migration 100 ─────────────────────
