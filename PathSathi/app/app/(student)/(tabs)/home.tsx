@@ -10,6 +10,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
+  Image,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -67,10 +68,26 @@ export default function StudentHomeScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       {/* ── Header ── */}
       <View style={styles.header}>
-        <View>
+        {/* Avatar on the left */}
+        <Pressable>
+          {user?.photo ? (
+            <Image source={{ uri: user.photo }} style={styles.headerAvatar} />
+          ) : (
+            <View style={styles.headerAvatarFallback}>
+              <Text style={styles.headerAvatarText}>
+                {getInitials(user?.name ?? '?')}
+              </Text>
+            </View>
+          )}
+        </Pressable>
+
+        {/* Greeting */}
+        <View style={{ flex: 1 }}>
           <Text style={styles.greeting}>Hello, {user?.name?.split(' ')[0]} 👋</Text>
           <Text style={styles.subtitle}>Find the right tutor for you</Text>
         </View>
+
+        {/* Logout */}
         <Pressable
           style={styles.logoutBtn}
           onPress={async () => { await logout(); router.replace('/(auth)/login' as never); }}
@@ -223,6 +240,7 @@ function FilterChips({
           data={['All', ...options]}
           keyExtractor={(item) => item}
           showsHorizontalScrollIndicator={false}
+          contentContainerStyle={filterStyles.listContent}
           renderItem={({ item }) => {
             const selected = item === 'All' ? value === undefined : value === item;
             return (
@@ -349,11 +367,33 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    gap: Spacing.md,
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.md,
     paddingBottom: Spacing.sm,
     backgroundColor: Colors.background,
+  },
+  headerAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: Radius.full,
+    borderWidth: 2,
+    borderColor: Colors.primaryLight,
+  },
+  headerAvatarFallback: {
+    width: 42,
+    height: 42,
+    borderRadius: Radius.full,
+    backgroundColor: Colors.primarySurface,
+    borderWidth: 2,
+    borderColor: Colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  headerAvatarText: {
+    fontSize: Typography.sm,
+    fontWeight: Typography.bold,
+    color: Colors.primary,
   },
   greeting: { fontSize: Typography['2xl'], fontWeight: Typography.bold, color: Colors.textPrimary },
   subtitle: { fontSize: Typography.sm, color: Colors.textSecondary, marginTop: 2 },
@@ -444,6 +484,10 @@ const filterStyles = StyleSheet.create({
     marginLeft: Spacing.base,
     marginBottom: 2,
   },
+  listContent: {
+    paddingHorizontal: Spacing.base,
+    gap: Spacing.xs,
+  },
   chip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 6,
@@ -451,7 +495,7 @@ const filterStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: Colors.surface,
-    marginRight: Spacing.xs,
+    marginRight: 0,  // gap handles spacing now
   },
   chipActive: { borderColor: Colors.primary, backgroundColor: Colors.primarySurface },
   chipText: { fontSize: Typography.xs, color: Colors.textSecondary },
