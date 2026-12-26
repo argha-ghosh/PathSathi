@@ -54,7 +54,7 @@ router.post(
       const { rows } = await pool.query(
         `INSERT INTO users (name, email, password_hash, phone, role)
          VALUES ($1, $2, $3, $4, $5)
-         RETURNING id, name, email, role, status`,
+         RETURNING id, name, email, phone, role, status`,
         [
           name.trim(),
           email.toLowerCase().trim(),
@@ -91,7 +91,7 @@ router.post(
       const { email, password } = req.body;
 
       const { rows } = await pool.query(
-        'SELECT id, name, email, password_hash, role, status FROM users WHERE email = $1',
+        'SELECT id, name, email, phone, password_hash, role, status FROM users WHERE email = $1',
         [email.toLowerCase().trim()],
       );
 
@@ -116,7 +116,7 @@ router.post(
       const token = signToken(user.id);
       return res.json({
         token,
-        user: { id: user.id, name: user.name, email: user.email, role: user.role },
+        user: { id: user.id, name: user.name, email: user.email, phone: user.phone ?? null, role: user.role },
       });
     } catch (err) {
       return next(err);
@@ -128,7 +128,7 @@ router.post(
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
     const { rows } = await pool.query(
-      'SELECT id, name, email, phone, role, status, created_at FROM users WHERE id = $1',
+      'SELECT id, name, email, phone, photo, role, status, created_at FROM users WHERE id = $1',
       [req.user.id],
     );
     if (rows.length === 0) {
@@ -141,9 +141,10 @@ router.get('/me', requireAuth, async (req, res, next) => {
 });
 
 // ── PUT /api/auth/profile ─────────────────────────────────────────
-// Update the logged-in user's name and/or phone number.
-// Body: { name, phone? }
-// Returns the updated user (same shape as GET /me).
+// Update name, phone and/or profile photo.
+// Body: { name, phone?, photo? }
+// photo must be a data URI string ("data:image/jpeg;base64,...") or null.
+// A base64 photo can be large, so Express is already set to 10mb in index.js.
 
 router.put(
   '/profile',
@@ -159,13 +160,33 @@ router.put(
       ? req.body.phone.trim()
       : null;
 
+    // photo: accept a data URI string, explicit null to clear, or undefined to leave unchanged
+    let photo;
+    if (req.body.photo === null) {
+      photo = null;                                // clear the photo
+    } else if (typeof req.body.photo === 'string' && req.body.photo.startsWith('data:image/')) {
+      photo = req.body.photo;                      // new photo
+    } else {
+      photo = undefined;                           // not supplied — keep existing value
+    }
+
     try {
-      const { rows } = await pool.query(
-        `UPDATE users SET name = $1, phone = $2
-         WHERE id = $3
-         RETURNING id, name, email, phone, role`,
-        [name, phone, req.user.id],
-      );
+      // Build the SET clause dynamically so we only touch photo when supplied.
+      let query;
+      let params;
+      if (photo !== undefined) {
+        query  = `UPDATE users SET name = $1, phone = $2, photo = $3
+                  WHERE id = $4
+                  RETURNING id, name, email, phone, photo, role`;
+        params = [name, phone, photo, req.user.id];
+      } else {
+        query  = `UPDATE users SET name = $1, phone = $2
+                  WHERE id = $3
+                  RETURNING id, name, email, phone, photo, role`;
+        params = [name, phone, req.user.id];
+      }
+
+      const { rows } = await pool.query(query, params);
       if (rows.length === 0) {
         return next(createError(404, 'NOT_FOUND', 'User not found.'));
       }

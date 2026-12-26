@@ -301,6 +301,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         name:  data.name,
         role:  data.role,
         phone: data.phone ?? undefined,
+        photo: data.photo ?? null,
       };
       if (mountedRef.current) dispatch({ type: 'SET_USER', user: freshUser });
     } catch { /* silent — user will see stale name until next login */ }

@@ -21,6 +21,7 @@ export interface AuthUser {
   name: string;
   role: 'tutor' | 'student' | 'admin' | 'moderator';
   phone?: string;
+  photo?: string | null;
 }
 
 export class AuthError extends Error {
@@ -148,14 +149,14 @@ export async function logout(): Promise<void> {
 // PUT /auth/profile
 export async function updateProfile(
   _id: string,
-  data: { name: string; phone?: string },
+  data: { name: string; phone?: string; photo?: string | null },
 ): Promise<AuthUser> {
-  // Real API path — ignore the passed id; the server derives identity from the JWT.
   if (IS_REAL_API) {
     const { apiClient } = await import('./api');
     const { data: updated } = await apiClient.put('/api/auth/profile', {
       name:  data.name,
       phone: data.phone ?? '',
+      ...(data.photo !== undefined ? { photo: data.photo } : {}),
     });
     return {
       id:    updated.id,
@@ -163,10 +164,10 @@ export async function updateProfile(
       name:  updated.name,
       role:  updated.role,
       phone: updated.phone ?? undefined,
+      photo: updated.photo ?? null,
     };
   }
 
-  // Mock path (no real server)
   await delay(500);
   const { updateUserById } = await import('../mocks/authStore');
   const updated = updateUserById(_id, data);
@@ -177,5 +178,6 @@ export async function updateProfile(
     name:  updated.name,
     role:  updated.role,
     phone: updated.phone,
+    photo: null,
   };
 }
