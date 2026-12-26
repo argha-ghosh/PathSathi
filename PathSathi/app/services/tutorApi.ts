@@ -10,6 +10,8 @@
 // server's own "message" field, e.g. "You have already applied to this post."
 
 import type {
+    AcceptNotification,
+    AcceptNotificationsResponse,
     Application,
     Category,
     DocType,
@@ -229,4 +231,21 @@ export function toFullFileUrl(fileUrl: string): string {
 export async function withdrawApplication(id: string): Promise<void> {
   requireApiUrl();
   await apiClient.delete(`/api/applications/${id}`);
+}
+
+// ── Accepted notifications ───────────────────────────────────────────────
+
+// GET /api/tutors/me/notifications — accepted applications I have not seen.
+export async function getAcceptNotifications(): Promise<AcceptNotification[]> {
+  requireApiUrl();
+  const { data } = await apiClient.get<AcceptNotificationsResponse>(
+    '/api/tutors/me/notifications',
+  );
+  return data.items;
+}
+
+// PATCH /api/tutors/me/notifications/seen — mark only the ids I showed.
+export async function markNotificationsSeen(ids: string[]): Promise<void> {
+  requireApiUrl();
+  await apiClient.patch('/api/tutors/me/notifications/seen', { ids });
 }
