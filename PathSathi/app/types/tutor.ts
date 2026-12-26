@@ -103,6 +103,21 @@ export interface RecommendationsPage {
   hasPreferences: boolean; // false → I have never saved preferences
 }
 
+// One "your application was accepted" notification.
+// GET /api/tutors/me/notifications → { items, count }
+export interface AcceptNotification {
+  applicationId: string;
+  postId: string;
+  postTitle: string;
+  guardianName: string;
+  appliedAt: string;      // ISO string
+}
+
+export interface AcceptNotificationsResponse {
+  items: AcceptNotification[];
+  count: number;
+}
+
 // One row from GET /api/categories.
 export interface Category {
   id: string;

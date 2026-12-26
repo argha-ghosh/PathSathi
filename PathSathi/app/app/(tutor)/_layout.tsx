@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Tabs } from 'expo-router';
+import { router, Tabs } from 'expo-router';
 import React from 'react';
-import { Platform } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import AnnouncementBanner from '../../components/AnnouncementBanner';
+import AcceptedBanner from '../../components/tutor/AcceptedBanner';
 import { Colors, Spacing, Typography } from '../../constants/theme';
+import { useAcceptNotifications } from '../../hooks/useAcceptNotifications';
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -43,8 +45,17 @@ const TABS: TabConfig[] = [
 // headerShown: false here because each nested Stack supplies its own header.
 
 export default function TutorTabLayout() {
+  // "Your application was accepted" notifications (banner + tab badge).
+  const { items: accepted, markAllSeen } = useAcceptNotifications();
+
+  // "View" on the banner: open the Applications tab and mark as seen.
+  const handleView = () => {
+    router.navigate('/(tutor)/applications' as never);
+    void markAllSeen();
+  };
+
   return (
-    <>
+    <View style={styles.container}>
       <AnnouncementBanner role="tutor" />
       <Tabs
       screenOptions={{
@@ -74,8 +85,20 @@ export default function TutorTabLayout() {
         <Tabs.Screen
           key={tab.name}
           name={tab.name}
+          // Opening the Applications tab also counts as "seen".
+          listeners={
+            tab.name === 'applications'
+              ? { tabPress: () => { void markAllSeen(); } }
+              : undefined
+          }
           options={{
             title: tab.title,
+            // Red number on the Applications tab while there are unseen
+            // acceptances; undefined hides the badge.
+            tabBarBadge:
+              tab.name === 'applications' && accepted.length > 0
+                ? accepted.length
+                : undefined,
             // tabBarIcon receives { focused, color, size } from Expo Router.
             // We switch between the outline and filled icon based on `focused`.
             tabBarIcon: ({ focused, color, size }) => (
@@ -90,6 +113,19 @@ export default function TutorTabLayout() {
         />
       ))}
     </Tabs>
-    </>
+
+      {/* Floats over the screens, so it is placed after <Tabs>. */}
+      <AcceptedBanner
+        items={accepted}
+        onView={handleView}
+        onDismiss={() => { void markAllSeen(); }}
+      />
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+});
