@@ -9,6 +9,7 @@ import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import {
   createTuitionPost,
+  deletePost,
   getMyPosts,
   getPostApplications,
   updateApplicationStatus,
@@ -57,7 +58,8 @@ type Action =
   | { type: 'APPLICANTS_CLOSE' }
 
   | { type: 'DECIDE_START'; appId: string }
-  | { type: 'DECIDE_SUCCESS'; application: StudentApplication };
+  | { type: 'DECIDE_SUCCESS'; application: StudentApplication }
+  | { type: 'DELETE_POST'; postId: string };
 
 const initialState: State = {
   status: 'loading',
@@ -141,6 +143,11 @@ function reducer(state: State, action: Action): State {
         ...state,
         decidingAppId: null,
         applicants: state.applicants.map((a) => (a.id === action.application.id ? action.application : a)),
+      };
+    case 'DELETE_POST':
+      return {
+        ...state,
+        posts: state.posts.filter((p) => p.id !== action.postId),
       };
     default:
       return state;
@@ -236,6 +243,17 @@ export function useMyPosts() {
     }
   }, [load]);
 
+  const remove = useCallback(async (postId: string): Promise<boolean> => {
+    try {
+      await deletePost(postId);
+      if (mountedRef.current) dispatch({ type: 'DELETE_POST', postId });
+      return true;
+    } catch {
+      if (mountedRef.current) void load();
+      return false;
+    }
+  }, [load]);
+
   return {
     ...state,
     refetch: () => void load(),
@@ -245,5 +263,6 @@ export function useMyPosts() {
     loadApplicants,
     closeApplicants,
     decideApplication,
+    remove,
   };
 }
