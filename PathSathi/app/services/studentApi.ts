@@ -79,6 +79,13 @@ export async function getMyPosts(): Promise<StudentTuitionPost[]> {
   return data;
 }
 
+// DELETE /api/posts/:id — soft-deletes by setting status to 'removed'.
+// 204 on success; 404 if not mine; 409 if already removed.
+export async function deletePost(postId: string): Promise<void> {
+  requireApiUrl();
+  await apiClient.delete(`/api/posts/${postId}`);
+}
+
 // PATCH /api/posts/:id/status — open or close my own post.
 // 404 if the post is not mine; 409 if it already has that status.
 export async function updatePostStatus(

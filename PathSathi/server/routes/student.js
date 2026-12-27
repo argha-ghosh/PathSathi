@@ -510,6 +510,7 @@ router.get(
       const { rows } = await pool.query(
         `${POST_SELECT}
          WHERE tp.student_id = $1
+           AND tp.status <> 'removed'
          ORDER BY tp.created_at DESC, tp.id`,
         [req.user.id],
       );
@@ -572,6 +573,43 @@ router.patch(
         [req.params.id],
       );
       return res.json(formatPost(rows[0]));
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── DELETE /api/posts/:id ─────────────────────────────────────────
+// Soft-delete one of MY posts by setting its status to 'removed'.
+// The row stays in the database so existing applications are preserved,
+// but GET /api/posts/mine never returns removed posts.
+//   404 – unknown post or owned by another student
+//   409 – already removed
+//   204 – done
+
+router.delete(
+  '/posts/:id',
+  validateId,
+  requireAuth,
+  requireRole('student'),
+  async (req, res, next) => {
+    try {
+      const { rows: found } = await pool.query(
+        `SELECT student_id, status FROM tuition_posts WHERE id = $1`,
+        [req.params.id],
+      );
+      if (found.length === 0 || found[0].student_id !== req.user.id) {
+        return next(createError(404, 'NOT_FOUND', 'Tuition post not found.'));
+      }
+      if (found[0].status === 'removed') {
+        return next(createError(409, 'CONFLICT', 'This post is already deleted.'));
+      }
+
+      await pool.query(
+        `UPDATE tuition_posts SET status = 'removed' WHERE id = $1`,
+        [req.params.id],
+      );
+      return res.status(204).send();
     } catch (err) {
       return next(err);
     }
