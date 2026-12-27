@@ -57,8 +57,8 @@ export default function ModeratorDashboard() {
       label: "Pending Verifications",
       value: pendingCount,
       icon: "shield-checkmark-outline",
-      iconColor: "#5145E5",
-      iconBackground: "#EEF0FF",
+      iconColor: "#0D9488",
+      iconBackground: "#F0FDFA",
       onPress: () =>
         router.navigate("/moderator/verify"),
     },
@@ -111,8 +111,8 @@ export default function ModeratorDashboard() {
       label: "Actions Recorded",
       value: totalActions,
       icon: "time-outline",
-      iconColor: "#0D9488",
-      iconBackground: "#F0FDFA",
+      iconColor: "#0891B2",
+      iconBackground: "#ECFEFF",
       onPress: () =>
         router.navigate("/moderator/history"),
     },

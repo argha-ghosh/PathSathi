@@ -148,7 +148,7 @@ const styles = StyleSheet.create({
     fontSize: 15,
   },
   approveButton: {
-    backgroundColor: "#5145E5",
+    backgroundColor: "#0D9488",
     padding: 18,
     borderRadius: 12,
     alignItems: "center",

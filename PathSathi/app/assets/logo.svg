@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <!-- PathSathi logo: a "P" drawn as a winding road (the path),
+       with an amber dot walking beside it (the sathi / companion). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14B8A6"/>
+      <stop offset="1" stop-color="#0F766E"/>
+    </linearGradient>
+  </defs>
+  <rect id="tile" width="1024" height="1024" rx="230" fill="url(#bg)"/>
+  <g id="mark" transform="translate(-30 10)">
+    <!-- road -->
+    <path d="M400 790 V380 Q400 250 530 250 H580 A150 150 0 0 1 580 550 H520"
+          fill="none" stroke="#FFFFFF" stroke-width="128"
+          stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- road markings -->
+    <path d="M400 760 V380 Q400 250 530 250 H580 A150 150 0 0 1 580 550 H540"
+          fill="none" stroke="#0F766E" stroke-width="16"
+          stroke-linecap="round" stroke-dasharray="44 40"/>
+    <!-- companion / destination -->
+    <circle cx="660" cy="740" r="70" fill="#F59E0B"/>
+    <circle cx="660" cy="740" r="70" fill="none" stroke="#FFFFFF" stroke-width="20"/>
+  </g>
+</svg>

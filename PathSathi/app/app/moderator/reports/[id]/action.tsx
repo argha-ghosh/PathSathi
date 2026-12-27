@@ -141,8 +141,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   selected: {
-    backgroundColor: "#5145E5",
-    borderColor: "#5145E5",
+    backgroundColor: "#0D9488",
+    borderColor: "#0D9488",
   },
   optionText: { color: "#374151", fontSize: 13, fontWeight: "600" },
   selectedText: { color: "#FFFFFF" },
@@ -162,7 +162,7 @@ const styles = StyleSheet.create({
   },
   error: { color: "#DC2626", marginTop: 12 },
   submit: {
-    backgroundColor: "#5145E5",
+    backgroundColor: "#0D9488",
     padding: 17,
     borderRadius: 12,
     alignItems: "center",

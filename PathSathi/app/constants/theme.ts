@@ -1,19 +1,23 @@
 // constants/theme.ts
-// PLACEHOLDER – replace with the team's shared theme when integrating modules.
-// This file is local to the Tutor module only.
+// Shared app theme. Colours come from the PathSathi logo (assets/logo.svg):
+// teal "road" tile = primary, amber "companion" dot = accent.
 
 export const Colors = {
-  // Primary palette
-  primary: '#4F46E5',       // indigo-600
-  primaryLight: '#818CF8',  // indigo-400
-  primaryDark: '#3730A3',   // indigo-800
-  primarySurface: '#EEF2FF', // indigo-50
+  // Primary palette (logo teal)
+  primary: '#0D9488',       // teal-600
+  primaryLight: '#2DD4BF',  // teal-400
+  primaryDark: '#115E59',   // teal-800
+  primarySurface: '#F0FDFA', // teal-50
+
+  // Accent (logo amber dot)
+  accent: '#F59E0B',        // amber-500
+  accentSurface: '#FFFBEB', // amber-50
 
   // Neutrals
   background: '#F8F9FA',
   surface: '#FFFFFF',
   border: '#E2E8F0',
-  borderFocus: '#4F46E5',
+  borderFocus: '#0D9488',
   divider: '#F1F5F9',
 
   // Text
@@ -21,7 +25,7 @@ export const Colors = {
   textSecondary: '#475569',
   textTertiary: '#94A3B8',
   textInverse: '#FFFFFF',
-  textLink: '#4F46E5',
+  textLink: '#0D9488',
 
   // Status – Application / Verification
   pending: '#D97706',        // amber-600
