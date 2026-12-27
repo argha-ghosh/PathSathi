@@ -1,16 +1,3 @@
-// context/AuthContext.tsx
-// Unified auth context for all roles.
-//
-// When EXPO_PUBLIC_API_URL is set:
-//   login/register call the real server; a JWT is stored and attached to every
-//   subsequent apiClient request via setAuthToken / clearAuthToken.
-//
-// When EXPO_PUBLIC_API_URL is NOT set:
-//   falls back to the in-memory mock service so existing screens keep working
-//   without a running server.
-//
-// User session is persisted in AsyncStorage so login survives app restarts.
-
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, {
     createContext,
