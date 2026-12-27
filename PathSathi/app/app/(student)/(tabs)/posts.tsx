@@ -59,6 +59,7 @@ export default function MyPostsScreen() {
     posts: list, changingPostId, setPostStatus,
     applicantsStatus, applicants, applicantsError, loadApplicants, closeApplicants,
     decidingAppId, decideApplication,
+    remove,
   } = posts;
 
   const [showCreateModal, setShowCreateModal] = useState(false);
@@ -83,6 +84,21 @@ export default function MyPostsScreen() {
     setRefreshing(true);
     refetch();
     setTimeout(() => setRefreshing(false), 600);
+  }
+
+  function confirmDelete(post: StudentTuitionPost) {
+    Alert.alert(
+      'Delete this post?',
+      'This cannot be undone. The post and all its applications will be removed.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => { void remove(post.id); },
+        },
+      ],
+    );
   }
 
   // Closing/reopening a post changes who can apply — confirm first.
@@ -189,6 +205,7 @@ export default function MyPostsScreen() {
               busy={changingPostId === item.id}
               onViewApplicants={() => openApplicants(item)}
               onToggleStatus={() => confirmPostStatus(item, item.status === 'open' ? 'closed' : 'open')}
+              onDelete={() => confirmDelete(item)}
             />
           )}
           contentContainerStyle={styles.list}
@@ -246,12 +263,13 @@ export default function MyPostsScreen() {
 // ---------------------------------------------------------------------------
 
 function PostCard({
-  post, busy, onViewApplicants, onToggleStatus,
+  post, busy, onViewApplicants, onToggleStatus, onDelete,
 }: {
   post: StudentTuitionPost;
   busy: boolean;
   onViewApplicants: () => void;
   onToggleStatus: () => void;
+  onDelete: () => void;
 }) {
   const statusColor = post.status === 'open' ? Colors.accepted : Colors.textTertiary;
   const salaryRange = post.maxSalary !== null && post.maxSalary > post.minSalary
@@ -304,9 +322,17 @@ function PostCard({
             <ActivityIndicator size="small" color={Colors.rejected} />
           ) : (
             <Text style={cardStyles.closeBtnText}>
-              {post.status === 'open' ? 'Close Post' : 'Reopen Post'}
+              {post.status === 'open' ? 'Close' : 'Reopen'}
             </Text>
           )}
+        </Pressable>
+        <Pressable
+          style={cardStyles.deleteBtn}
+          onPress={onDelete}
+          accessibilityRole="button"
+          accessibilityLabel={`Delete ${post.title}`}
+        >
+          <Ionicons name="trash-outline" size={16} color={Colors.rejected} />
         </Pressable>
       </View>
     </View>
@@ -790,6 +816,16 @@ const cardStyles = StyleSheet.create({
     backgroundColor: Colors.surface,
   },
   closeBtnText: { fontSize: Typography.sm, color: Colors.rejected, fontWeight: Typography.semiBold },
+  deleteBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: Radius.lg,
+    borderWidth: 1,
+    borderColor: Colors.rejectedBorder,
+    backgroundColor: Colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });
 
 const chipStyles = StyleSheet.create({
