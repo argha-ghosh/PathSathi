@@ -28,9 +28,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useAuth } from '../../../context/AuthContext';
 import { updateProfile } from '../../../services/authApi';
 import { getMyPosts } from '../../../services/studentApi';
-import {
-  Colors, Radius, Shadow, Spacing, TouchTarget, Typography,
-} from '../../../constants/theme';
+import {Colors, Radius, Shadow, Spacing, TouchTarget, Typography,} from '../../../constants/theme';
 import { getInitials } from '../../../utils/format';
 import { useFocusEffect } from 'expo-router';
 
