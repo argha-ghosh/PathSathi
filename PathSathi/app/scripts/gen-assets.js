@@ -1,68 +1,57 @@
 // scripts/gen-assets.js
-// Generates valid placeholder PNG assets for Expo.
-// Run once: node scripts/gen-assets.js
-const zlib = require('zlib');
+// Renders assets/logo.svg into the PNG assets Expo needs (icon, adaptive icon,
+// splash, favicon, in-app logo) using headless Chrome.
+// Run from app/: node scripts/gen-assets.js   (set CHROME_PATH if Chrome is elsewhere)
+
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
+const { execFileSync } = require('child_process');
 
-function makePNG(width, height, r, g, b) {
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0;
+const appDir = path.join(__dirname, '..');
+const assets = path.join(appDir, 'assets');
+const svg = fs.readFileSync(path.join(assets, 'logo.svg'), 'utf8');
+const inner = svg.replace(/^[\s\S]*?<svg[^>]*>/, '').replace(/<\/svg>\s*$/, '');
+const CHROME = process.env.CHROME_PATH || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pathsathi-assets-'));
+fs.mkdirSync(tmp, { recursive: true });
 
-  const rawRows = [];
-  for (let y = 0; y < height; y++) {
-    const row = Buffer.alloc(1 + width * 3);
-    row[0] = 0;
-    for (let x = 0; x < width; x++) {
-      row[1 + x * 3] = r;
-      row[2 + x * 3] = g;
-      row[3 + x * 3] = b;
-    }
-    rawRows.push(row);
-  }
-  const idat = zlib.deflateSync(Buffer.concat(rawRows));
-
-  const crcTable = [];
-  for (let n = 0; n < 256; n++) {
-    let k = n;
-    for (let i = 0; i < 8; i++) k = (k & 1) ? (0xEDB88320 ^ (k >>> 1)) : (k >>> 1);
-    crcTable[n] = k;
-  }
-  function crc32(buf) {
-    let c = 0xFFFFFFFF;
-    for (let i = 0; i < buf.length; i++) c = crcTable[(c ^ buf[i]) & 0xFF] ^ (c >>> 8);
-    return (c ^ 0xFFFFFFFF) >>> 0;
-  }
-
-  function chunk(type, data) {
-    const t = Buffer.from(type, 'ascii');
-    const len = Buffer.alloc(4);
-    len.writeUInt32BE(data.length);
-    const body = Buffer.concat([t, data]);
-    const crcBuf = Buffer.alloc(4);
-    crcBuf.writeUInt32BE(crc32(body));
-    return Buffer.concat([len, body, crcBuf]);
-  }
-
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    chunk('IHDR', ihdr),
-    chunk('IDAT', idat),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
+function svgWith({ square = false, markOnly = false, scale = 1 }) {
+  let body = inner;
+  if (square) body = body.replace('rx="230"', 'rx="0"');
+  if (markOnly) body = body.replace(/<rect id="tile"[^>]*\/>/, '');
+  const off = (1024 - 1024 * scale) / 2;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="100%" height="100%">
+    <g transform="translate(${off} ${off}) scale(${scale})">${body}</g></svg>`;
 }
 
-const base = path.join(__dirname, '..', 'assets');
-fs.mkdirSync(base, { recursive: true });
+function render(name, w, h, html) {
+  const file = path.join(tmp, name + '.html');
+  fs.writeFileSync(file, `<!DOCTYPE html><html><head><style>
+    html,body{margin:0;padding:0;width:${w}px;height:${h}px;overflow:hidden;background:transparent}
+    </style></head><body>${html}</body></html>`);
+  const out = path.join(assets, name);
+  execFileSync(CHROME, ['--headless=new', '--disable-gpu', '--hide-scrollbars',
+    '--force-device-scale-factor=1', '--default-background-color=00000000',
+    `--window-size=${w},${h}`, `--screenshot=${out}`, 'file:///' + file.replace(/\\/g, '/')],
+    { stdio: 'ignore' });
+  console.log('wrote', name, w + 'x' + h);
+}
 
-const indigo = makePNG(1024, 1024, 79, 70, 229);   // #4F46E5
-const white  = makePNG(1024, 1024, 255, 255, 255);  // #FFFFFF
+const box = (s, svgStr) => `<div style="width:${s}px;height:${s}px">${svgStr}</div>`;
 
-fs.writeFileSync(path.join(base, 'icon.png'), indigo);
-fs.writeFileSync(path.join(base, 'splash.png'), white);
-fs.writeFileSync(path.join(base, 'adaptive-icon.png'), indigo);
-fs.writeFileSync(path.join(base, 'favicon.png'), indigo);
-
-console.log('Assets generated in assets/');
+// App icon (iOS masks corners itself, so full-bleed square)
+render('icon.png', 1024, 1024, box(1024, svgWith({ square: true })));
+// Android adaptive foreground: mark only, inside the 66% safe zone
+render('adaptive-icon.png', 1024, 1024, box(1024, svgWith({ markOnly: true, scale: 0.72 })));
+// In-app logo
+render('logo.png', 512, 512, box(512, svgWith({})));
+// Favicon
+render('favicon.png', 48, 48, box(48, svgWith({})));
+// Splash: logo tile + wordmark on white
+render('splash.png', 1024, 1024, `
+  <div style="width:1024px;height:1024px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Segoe UI',Roboto,Arial,sans-serif">
+    ${box(360, svgWith({}))}
+    <div style="margin-top:40px;font-size:96px;font-weight:800;letter-spacing:-2px;color:#0F172A">Path<span style="color:#0D9488">Sathi</span></div>
+    <div style="margin-top:6px;font-size:36px;color:#64748B">Find your tutor, find your path</div>
+  </div>`);

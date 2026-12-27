@@ -25,6 +25,7 @@ import {
     TouchTarget,
     Typography,
 } from '../../constants/theme';
+import Logo from '../../components/Logo';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api';
 import { AuthError } from '../../services/authApi';
@@ -104,10 +105,10 @@ export default function LoginScreen() {
         >
           {/* ── Logo / Brand ── */}
           <View style={styles.brandSection}>
-            <View style={styles.logoWrap}>
-              <Ionicons name="navigate-circle" size={56} color={Colors.primary} />
-            </View>
-            <Text style={styles.appName}>PathSathi</Text>
+            <Logo size={88} style={styles.logoWrap} />
+            <Text style={styles.appName}>
+              Path<Text style={styles.appNameAccent}>Sathi</Text>
+            </Text>
             <Text style={styles.tagline}>Your trusted tutor-matching platform</Text>
           </View>
 
@@ -278,14 +279,7 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing['2xl'],
   },
   logoWrap: {
-    width: 80,
-    height: 80,
-    borderRadius: Radius['2xl'],
-    backgroundColor: Colors.primarySurface,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: Spacing.md,
-    ...Shadow.md,
   },
   appName: {
     fontSize: Typography['4xl'],
@@ -293,6 +287,7 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     letterSpacing: -0.5,
   },
+  appNameAccent: { color: Colors.primary },
   tagline: {
     fontSize: Typography.base,
     color: Colors.textSecondary,

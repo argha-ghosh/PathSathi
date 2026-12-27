@@ -128,7 +128,7 @@ const styles = StyleSheet.create({
     marginTop: 9,
   },
   action: {
-    color: "#5145E5",
+    color: "#0D9488",
     fontWeight: "700",
     marginTop: 18,
   },

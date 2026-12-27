@@ -16,7 +16,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const PRIMARY = "#5145E5";
+const PRIMARY = "#0D9488";
 
 const DRAWER_WIDTH = Math.min(
   Dimensions.get("window").width * 0.82,
@@ -487,7 +487,7 @@ const styles = StyleSheet.create({
     width: 58,
     height: 58,
     borderRadius: 18,
-    backgroundColor: "#EEF0FF",
+    backgroundColor: "#F0FDFA",
     alignItems: "center",
     justifyContent: "center",
     marginBottom: 14,

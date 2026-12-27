@@ -38,7 +38,7 @@ export default function ModeratorAccountScreen() {
           <Ionicons
             name="shield-checkmark-outline"
             size={17}
-            color="#5145E5"
+            color="#0D9488"
           />
           <Text style={styles.roleText}>{role}</Text>
         </View>
@@ -132,14 +132,14 @@ const styles = StyleSheet.create({
     width: 85,
     height: 85,
     borderRadius: 26,
-    backgroundColor: "#EEF0FF",
+    backgroundColor: "#F0FDFA",
     alignItems: "center",
     justifyContent: "center",
   },
   avatarText: {
     fontSize: 38,
     fontWeight: "700",
-    color: "#5145E5",
+    color: "#0D9488",
   },
   name: {
     fontSize: 23,
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 7,
-    backgroundColor: "#EEF0FF",
+    backgroundColor: "#F0FDFA",
     paddingHorizontal: 15,
     paddingVertical: 9,
     borderRadius: 20,
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
   },
   roleText: {
     fontWeight: "600",
-    color: "#5145E5",
+    color: "#0D9488",
   },
   detailsCard: {
     backgroundColor: "#FFFFFF",

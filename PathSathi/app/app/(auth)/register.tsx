@@ -28,6 +28,7 @@ import {
     TouchTarget,
     Typography,
 } from '../../constants/theme';
+import Logo from '../../components/Logo';
 import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api';
 import { AuthError } from '../../services/authApi';
@@ -143,10 +144,10 @@ export default function RegisterScreen() {
               <Ionicons name="arrow-back" size={22} color={Colors.textPrimary} />
             </TouchableOpacity>
 
-            <View style={styles.logoWrap}>
-              <Ionicons name="navigate-circle" size={44} color={Colors.primary} />
-            </View>
-            <Text style={styles.appName}>PathSathi</Text>
+            <Logo size={64} style={styles.logoWrap} />
+            <Text style={styles.appName}>
+              Path<Text style={styles.appNameAccent}>Sathi</Text>
+            </Text>
           </View>
 
           {/* ── Card ── */}
@@ -422,14 +423,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   logoWrap: {
-    width: 64,
-    height: 64,
-    borderRadius: Radius.xl,
-    backgroundColor: Colors.primarySurface,
-    alignItems: 'center',
-    justifyContent: 'center',
     marginBottom: Spacing.sm,
-    ...Shadow.sm,
   },
   appName: {
     fontSize: Typography['2xl'],
@@ -437,6 +431,7 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     letterSpacing: -0.3,
   },
+  appNameAccent: { color: Colors.primary },
   card: {
     backgroundColor: Colors.surface,
     borderRadius: Radius['2xl'],

@@ -150,7 +150,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 10,
   },
-  activeFilter: { backgroundColor: "#5145E5" },
+  activeFilter: { backgroundColor: "#0D9488" },
   filterText: { color: "#374151", fontWeight: "600" },
   activeText: { color: "#FFFFFF" },
   count: { color: "#374151", fontWeight: "600", marginBottom: 14 },
@@ -164,7 +164,7 @@ const styles = StyleSheet.create({
   },
   name: { fontSize: 18, fontWeight: "700", color: "#111827" },
   info: { color: "#6B7280", marginTop: 8 },
-  status: { color: "#5145E5", marginTop: 10 },
-  review: { color: "#5145E5", fontWeight: "700", marginTop: 15 },
+  status: { color: "#0D9488", marginTop: 10 },
+  review: { color: "#0D9488", fontWeight: "700", marginTop: 15 },
   empty: { color: "#6B7280", textAlign: "center", marginTop: 30 },
 });

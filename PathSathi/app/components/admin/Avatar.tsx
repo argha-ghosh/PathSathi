@@ -13,7 +13,7 @@ interface AvatarProps {
 
 // Pick a consistent background colour based on the first letter
 const BG_COLOURS = [
-  '#4F46E5', '#7C3AED', '#DB2777', '#DC2626',
+  '#0D9488', '#7C3AED', '#DB2777', '#DC2626',
   '#D97706', '#059669', '#0891B2', '#2563EB',
 ];
 
