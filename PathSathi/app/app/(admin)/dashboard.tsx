@@ -90,7 +90,6 @@ export default function AdminDashboardScreen() {
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
 
-  // Fetch stats from the API (or mock)
   const fetchStats = useCallback(async () => {
     setError(null);
     try {
@@ -104,29 +103,24 @@ export default function AdminDashboardScreen() {
     }
   }, []);
 
-  // Load on mount
   useEffect(() => {
     void fetchStats();
   }, [fetchStats]);
 
-  // Logout: clear auth then navigate to login screen
   async function handleLogout() {
     await logout();
     router.replace('/(auth)/login');
   }
 
-  // Pull-to-refresh handler
   function handleRefresh() {
     setRefreshing(true);
     void fetchStats();
   }
 
-  // ── Loading state ────────────────────────────────────────────
   if (loading) {
     return <LoadingView message="Loading statistics…" />;
   }
 
-  // ── Error state ──────────────────────────────────────────────
   if (error) {
     return (
       <ErrorView
@@ -139,14 +133,12 @@ export default function AdminDashboardScreen() {
     );
   }
 
-  // ── Success state ────────────────────────────────────────────
   return (
     <ScreenContainer padHorizontal={false}>
       <ScrollView
         contentContainerStyle={styles.scroll}
         showsVerticalScrollIndicator={false}
         refreshControl={
-          // Pull-to-refresh: spinner colour matches brand
           <RefreshControl
             refreshing={refreshing}
             onRefresh={handleRefresh}
@@ -161,7 +153,6 @@ export default function AdminDashboardScreen() {
             <Text style={styles.name}>{user?.name ?? 'Admin'}</Text>
           </View>
 
-          {/* Logout button */}
           <TouchableOpacity
             style={styles.logoutBtn}
             onPress={handleLogout}
@@ -179,7 +170,6 @@ export default function AdminDashboardScreen() {
         </View>
 
         {/* ── Stat cards in a 2-column grid ── */}
-        {/* We use a manual two-per-row layout because RN flexWrap + flex:1 doesn't work reliably */}
         <View style={styles.grid}>
           {STAT_CONFIG.map((cfg) => (
             <View key={cfg.key} style={styles.cardWrapper}>
@@ -193,6 +183,19 @@ export default function AdminDashboardScreen() {
             </View>
           ))}
         </View>
+
+        {/* ── Announcements shortcut ── */}
+        <TouchableOpacity
+          style={styles.announcementsBtn}
+          onPress={() => router.push('/(admin)/announcements' as never)}
+          accessibilityRole="button"
+          accessibilityLabel="Manage announcements"
+        >
+          <Ionicons name="megaphone-outline" size={20} color={Colors.primary} />
+          <Text style={styles.announcementsBtnText}>Manage Announcements</Text>
+          <Ionicons name="chevron-forward" size={18} color={Colors.textTertiary} />
+        </TouchableOpacity>
+
       </ScrollView>
     </ScreenContainer>
   );
@@ -241,14 +244,30 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: 2,
   },
-  // 2-column responsive grid — each card takes ~half width minus gap
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.sm,
   },
-  // Each card wrapper is exactly half the grid width
   cardWrapper: {
     width: '48.5%',
+  },
+  announcementsBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginTop: Spacing.sm,
+    ...Shadow.sm,
+  },
+  announcementsBtnText: {
+    flex: 1,
+    fontSize: Typography.base,
+    fontWeight: Typography.semiBold,
+    color: Colors.primary,
   },
 });
