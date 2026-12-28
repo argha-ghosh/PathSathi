@@ -1,7 +1,6 @@
 // routes/admin.js
 // Admin endpoints — router mounted at /api in server/index.js.
 // This file writes the full path for every route it owns.
-// All routes require login (except GET /api/announcements).
 //
 // OWNER: Safin (migrations 400-499)
 //
@@ -22,23 +21,399 @@
 //   GET    /api/admin/announcements
 //   POST   /api/admin/announcements
 //   DELETE /api/admin/announcements/:id          (validateId guards :id)
-//   GET    /api/announcements                    public — no auth required
+//   GET    /api/announcements                    (logged-in students and tutors)
 //
 // Rules:
 //   - Auth goes on each individual route, never on router.use().
-//   - Import validateId and use it before :id param handlers.
+//   - validateId before every :id param handler.
 
 'use strict';
 
-const { Router } = require('express');
-// const requireAuth  = require('../middleware/requireAuth');
-// const requireRole  = require('../middleware/requireRole');
-// const validate     = require('../middleware/validate');
-// const validateId   = require('../middleware/validateId');
-// const pool         = require('../lib/db');
+const { Router }   = require('express');
+const bcrypt       = require('bcryptjs');
+const requireAuth  = require('../middleware/requireAuth');
+const requireRole  = require('../middleware/requireRole');
+const { body }     = require('../middleware/validate');
+const validateId   = require('../middleware/validateId');
+const pool         = require('../lib/db');
+const { createError } = require('../lib/errorHandler');
 
 const router = Router();
 
-// ── Add your routes below ─────────────────────────────────────────
+// ── GET /api/admin/stats ──────────────────────────────────────────
+router.get(
+  '/admin/stats',
+  requireAuth,
+  requireRole('admin'),
+  async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(`
+        SELECT
+          (SELECT COUNT(*) FROM users WHERE role != 'admin')::int            AS "totalUsers",
+          (SELECT COUNT(*) FROM users WHERE role = 'tutor')::int             AS "totalTutors",
+          (SELECT COUNT(*) FROM users WHERE role = 'student')::int           AS "totalStudents",
+          (SELECT COUNT(*) FROM users WHERE role = 'moderator')::int         AS "totalModerators",
+          (SELECT COUNT(*) FROM tuition_posts WHERE status = 'open')::int    AS "activePosts",
+          (SELECT COUNT(*) FROM applications WHERE status = 'accepted')::int AS "acceptedApplications"
+      `);
+      return res.json(rows[0]);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── GET /api/admin/users ──────────────────────────────────────────
+// Query params: search, role, status, page (default 1), limit (default 20)
+router.get(
+  '/admin/users',
+  requireAuth,
+  requireRole('admin'),
+  async (req, res, next) => {
+    try {
+      const search = (req.query.search ?? '').trim();
+      const role   = req.query.role   ?? 'all';
+      const status = req.query.status ?? 'all';
+      const page   = Math.max(1, parseInt(req.query.page  ?? '1',  10));
+      const limit  = Math.min(100, Math.max(1, parseInt(req.query.limit ?? '20', 10)));
+      const offset = (page - 1) * limit;
+
+      const conditions = [];
+      const params     = [];
+
+      if (search) {
+        params.push(`%${search}%`);
+        conditions.push(`(u.name ILIKE $${params.length} OR u.email ILIKE $${params.length})`);
+      }
+      if (role !== 'all') {
+        params.push(role);
+        conditions.push(`u.role = $${params.length}`);
+      }
+      if (status !== 'all') {
+        params.push(status);
+        conditions.push(`u.status = $${params.length}`);
+      }
+
+      const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+
+      const countRes = await pool.query(
+        `SELECT COUNT(*)::int AS total FROM users u ${where}`,
+        params,
+      );
+      const total = countRes.rows[0].total;
+
+      params.push(limit, offset);
+      const { rows } = await pool.query(
+        `SELECT
+           u.id, u.name, u.email, u.phone, u.role, u.status,
+           u.created_at AS "joinedAt"
+         FROM users u
+         ${where}
+         ORDER BY u.created_at DESC
+         LIMIT $${params.length - 1} OFFSET $${params.length}`,
+        params,
+      );
+
+      return res.json({ items: rows, total });
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── GET /api/admin/users/:id ──────────────────────────────────────
+router.get(
+  '/admin/users/:id',
+  validateId,
+  requireAuth,
+  requireRole('admin'),
+  async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT id, name, email, phone, role, status, created_at AS "joinedAt"
+         FROM users WHERE id = $1`,
+        [req.params.id],
+      );
+      if (!rows.length) return next(createError(404, 'NOT_FOUND', 'User not found.'));
+      return res.json(rows[0]);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── PATCH /api/admin/users/:id/status ────────────────────────────
+router.patch(
+  '/admin/users/:id/status',
+  validateId,
+  requireAuth,
+  requireRole('admin'),
+  body(['status']),
+  async (req, res, next) => {
+    try {
+      const { status } = req.body;
+      const { id }     = req.params;
+
+      if (!['active', 'suspended', 'banned'].includes(status)) {
+        return next(createError(400, 'VALIDATION_ERROR', 'status must be active, suspended, or banned.'));
+      }
+
+      // Fetch target user
+      const userRes = await pool.query(
+        'SELECT id, role FROM users WHERE id = $1',
+        [id],
+      );
+      if (!userRes.rows.length) return next(createError(404, 'NOT_FOUND', 'User not found.'));
+
+      const target = userRes.rows[0];
+
+      // Admins cannot change their own or another admin's status
+      if (target.id === req.user.id || target.role === 'admin') {
+        return next(createError(409, 'CONFLICT', 'Cannot change the status of an admin account.'));
+      }
+
+      const { rows } = await pool.query(
+        `UPDATE users SET status = $1 WHERE id = $2
+         RETURNING id, name, email, phone, role, status, created_at AS "joinedAt"`,
+        [status, id],
+      );
+      return res.json(rows[0]);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── GET /api/admin/moderators ─────────────────────────────────────
+router.get(
+  '/admin/moderators',
+  requireAuth,
+  requireRole('admin'),
+  async (req, res, next) => {
+    try {
+      // Hide banned moderators (soft-deleted)
+      const { rows } = await pool.query(
+        `SELECT id, name, email, created_at AS "joinedAt"
+         FROM users
+         WHERE role = 'moderator' AND status != 'banned'
+         ORDER BY created_at DESC`,
+      );
+      return res.json(rows);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── POST /api/admin/moderators ────────────────────────────────────
+router.post(
+  '/admin/moderators',
+  requireAuth,
+  requireRole('admin'),
+  body(['name', 'email', 'password']),
+  async (req, res, next) => {
+    try {
+      const name     = req.body.name.trim();
+      const email    = req.body.email.trim().toLowerCase();
+      const password = req.body.password;
+
+      if (password.length < 8) {
+        return next(createError(400, 'VALIDATION_ERROR', 'Password must be at least 8 characters.'));
+      }
+
+      // Duplicate email check
+      const dup = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
+      if (dup.rows.length) {
+        return next(createError(409, 'CONFLICT', 'A user with this email already exists.'));
+      }
+
+      const passwordHash = await bcrypt.hash(password, 12);
+
+      const { rows } = await pool.query(
+        `INSERT INTO users (name, email, password_hash, role, status)
+         VALUES ($1, $2, $3, 'moderator', 'active')
+         RETURNING id, name, email, created_at AS "joinedAt"`,
+        [name, email, passwordHash],
+      );
+      return res.status(201).json(rows[0]);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── DELETE /api/admin/moderators/:id ─────────────────────────────
+// Real delete fails because moderators are linked to warnings and history.
+// Instead: set status = 'banned' so the account is hidden from the list
+// but all linked rows are preserved.
+router.delete(
+  '/admin/moderators/:id',
+  validateId,
+  requireAuth,
+  requireRole('admin'),
+  async (req, res, next) => {
+    try {
+      const { rows } = await pool.query(
+        `SELECT id, role FROM users WHERE id = $1`,
+        [req.params.id],
+      );
+      if (!rows.length) return next(createError(404, 'NOT_FOUND', 'Moderator not found.'));
+      if (rows[0].role !== 'moderator') {
+        return next(createError(409, 'CONFLICT', 'User is not a moderator.'));
+      }
+
+      await pool.query(
+        `UPDATE users SET status = 'banned' WHERE id = $1`,
+        [req.params.id],
+      );
+      return res.status(204).end();
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── POST /api/admin/categories ────────────────────────────────────
+router.post(
+  '/admin/categories',
+  requireAuth,
+  requireRole('admin'),
+  body(['name', 'type']),
+  async (req, res, next) => {
+    try {
+      const name = req.body.name.trim();
+      const type = req.body.type;
+
+      if (!['subject', 'class_level'].includes(type)) {
+        return next(createError(400, 'VALIDATION_ERROR', 'type must be subject or class_level.'));
+      }
+      if (!name) return next(createError(400, 'VALIDATION_ERROR', 'name cannot be empty.'));
+
+      // Duplicate name check (case-insensitive, same type)
+      const dup = await pool.query(
+        'SELECT id FROM categories WHERE type = $1 AND LOWER(name) = LOWER($2)',
+        [type, name],
+      );
+      if (dup.rows.length) {
+        return next(createError(409, 'CONFLICT', `"${name}" already exists in this category type.`));
+      }
+
+      const { rows } = await pool.query(
+        `INSERT INTO categories (type, name) VALUES ($1, $2)
+         RETURNING id, type, name`,
+        [type, name],
+      );
+      return res.status(201).json(rows[0]);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── PATCH /api/admin/categories/:id ──────────────────────────────
+router.patch(
+  '/admin/categories/:id',
+  validateId,
+  requireAuth,
+  requireRole('admin'),
+  body(['name']),
+  async (req, res, next) => {
+    try {
+      const name = req.body.name.trim();
+      const { id } = req.params;
+
+      if (!name) return next(createError(400, 'VALIDATION_ERROR', 'name cannot be empty.'));
+
+      const catRes = await pool.query('SELECT id, type, name FROM categories WHERE id = $1', [id]);
+      if (!catRes.rows.length) return next(createError(404, 'NOT_FOUND', 'Category not found.'));
+
+      const cat = catRes.rows[0];
+
+      // Duplicate name check (case-insensitive, same type, excluding self)
+      const dup = await pool.query(
+        'SELECT id FROM categories WHERE type = $1 AND LOWER(name) = LOWER($2) AND id != $3',
+        [cat.type, name, id],
+      );
+      if (dup.rows.length) {
+        return next(createError(409, 'CONFLICT', `"${name}" already exists in this category type.`));
+      }
+
+      // In-use check: tuition_posts, tutor_profiles, tutor_preferences all store
+      // category names as plain text / arrays — check all three
+      const inUse = await pool.query(
+        `SELECT 1 FROM tuition_posts
+         WHERE subject = $1 OR class_level = $1
+         LIMIT 1`,
+        [cat.name],
+      );
+      const inProfile = await pool.query(
+        `SELECT 1 FROM tutor_profiles
+         WHERE $1 = ANY(subjects) OR $1 = ANY(class_levels)
+         LIMIT 1`,
+        [cat.name],
+      );
+      const inPrefs = await pool.query(
+        `SELECT 1 FROM tutor_preferences
+         WHERE $1 = ANY(subjects) OR $1 = ANY(class_levels)
+         LIMIT 1`,
+        [cat.name],
+      );
+
+      if (inUse.rows.length || inProfile.rows.length || inPrefs.rows.length) {
+        return next(createError(409, 'CONFLICT', 'This category is in use.'));
+      }
+
+      const { rows } = await pool.query(
+        `UPDATE categories SET name = $1 WHERE id = $2
+         RETURNING id, type, name`,
+        [name, id],
+      );
+      return res.json(rows[0]);
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
+
+// ── DELETE /api/admin/categories/:id ─────────────────────────────
+router.delete(
+  '/admin/categories/:id',
+  validateId,
+  requireAuth,
+  requireRole('admin'),
+  async (req, res, next) => {
+    try {
+      const { id } = req.params;
+
+      const catRes = await pool.query('SELECT id, name FROM categories WHERE id = $1', [id]);
+      if (!catRes.rows.length) return next(createError(404, 'NOT_FOUND', 'Category not found.'));
+
+      const cat = catRes.rows[0];
+
+      // In-use check
+      const inUse = await pool.query(
+        `SELECT 1 FROM tuition_posts WHERE subject = $1 OR class_level = $1 LIMIT 1`,
+        [cat.name],
+      );
+      const inProfile = await pool.query(
+        `SELECT 1 FROM tutor_profiles WHERE $1 = ANY(subjects) OR $1 = ANY(class_levels) LIMIT 1`,
+        [cat.name],
+      );
+      const inPrefs = await pool.query(
+        `SELECT 1 FROM tutor_preferences WHERE $1 = ANY(subjects) OR $1 = ANY(class_levels) LIMIT 1`,
+        [cat.name],
+      );
+
+      if (inUse.rows.length || inProfile.rows.length || inPrefs.rows.length) {
+        return next(createError(409, 'CONFLICT', 'This category is in use.'));
+      }
+
+      await pool.query('DELETE FROM categories WHERE id = $1', [id]);
+      return res.status(204).end();
+    } catch (err) {
+      return next(err);
+    }
+  },
+);
 
 module.exports = router;
