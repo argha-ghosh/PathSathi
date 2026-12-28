@@ -1,11 +1,20 @@
 // app/(admin)/_layout.tsx
 // Bottom-tab navigator for the Admin module.
-// Four tabs: Dashboard, Users (nested stack), Moderators, Categories.
+// Five tabs: Dashboard, Users, Moderators, Categories, Escalations.
 
 import React from 'react';
+import { View, Text, StyleSheet } from 'react-native';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography } from '../../constants/theme';
+
+function EscalationTabIcon({ color, size }: { color: string; size: number }) {
+  return (
+    <View>
+      <Ionicons name="warning-outline" size={size} color={color} />
+    </View>
+  );
+}
 
 export default function AdminTabsLayout() {
   return (
@@ -34,8 +43,6 @@ export default function AdminTabsLayout() {
           ),
         }}
       />
-
-      {/* Users tab is a nested stack (list → detail), so we point to the folder */}
       <Tabs.Screen
         name="users"
         options={{
@@ -45,7 +52,6 @@ export default function AdminTabsLayout() {
           ),
         }}
       />
-
       <Tabs.Screen
         name="moderators"
         options={{
@@ -55,7 +61,6 @@ export default function AdminTabsLayout() {
           ),
         }}
       />
-
       <Tabs.Screen
         name="categories"
         options={{
@@ -65,6 +70,40 @@ export default function AdminTabsLayout() {
           ),
         }}
       />
+      <Tabs.Screen
+        name="escalations"
+        options={{
+          title: 'Escalations',
+          tabBarIcon: ({ color, size }) => (
+            <EscalationTabIcon color={color} size={size} />
+          ),
+        }}
+      />
+      {/* announcements is not a tab — it opens from the Dashboard button */}
+      <Tabs.Screen
+        name="announcements"
+        options={{ href: null }}
+      />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabBadge: {
+    position: 'absolute',
+    top: -4,
+    right: -6,
+    backgroundColor: Colors.error,
+    borderRadius: 8,
+    minWidth: 16,
+    height: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 2,
+  },
+  tabBadgeText: {
+    fontSize: 9,
+    color: '#fff',
+    fontWeight: '700',
+  },
+});
