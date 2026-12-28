@@ -1,9 +1,9 @@
 // app/(auth)/login.tsx
-// Unified login screen – role selector (Tutor / Student) + email + password.
+// Login screen — email + password only. Role is determined by the server.
 
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import {
     ActivityIndicator,
     KeyboardAvoidingView,
@@ -30,12 +30,9 @@ import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api';
 import { AuthError } from '../../services/authApi';
 
-type Role = 'tutor' | 'student' | 'admin';
-
 export default function LoginScreen() {
-  const { login, authLoading } = useAuth();
+  const { login, authLoading, user } = useAuth();
 
-  const [role, setRole] = useState<Role>('student');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -43,11 +40,19 @@ export default function LoginScreen() {
   const [passwordError, setPasswordError] = useState('');
   const [globalError, setGlobalError] = useState('');
 
-  const demoCredentials: Record<Role, string> = {
-    tutor: 'arif@example.com / password123',
-    student: 'rahim@example.com / password123',
-    admin: 'admin@pathsathi.com / admin123',
-  };
+  // Once login sets the user in context, redirect based on their real role
+  useEffect(() => {
+    if (!user) return;
+    if (user.role === 'admin') {
+      router.replace('/(admin)/dashboard' as never);
+    } else if (user.role === 'tutor') {
+      router.replace('/(tutor)/board' as never);
+    } else if (user.role === 'moderator') {
+      router.replace('/moderator/dashboard' as never);
+    } else {
+      router.replace('/(student)/home' as never);
+    }
+  }, [user]);
 
   function validate(): boolean {
     let valid = true;
@@ -75,14 +80,10 @@ export default function LoginScreen() {
     if (!validate()) return;
 
     try {
-      await login(email.trim(), password, role);
-      if (role === 'admin') {
-        router.replace('/(admin)/dashboard' as never);
-      } else if (role === 'tutor') {
-        router.replace('/(tutor)/board' as never);
-      } else {
-        router.replace('/(student)/home' as never);
-      }
+      // Pass no role — the server returns the user's real role in the token
+      await login(email.trim(), password, 'student');
+      // Role comes from the server; read it from AuthContext after login
+      // The router.replace below triggers after the state update via useEffect
     } catch (err) {
       if ((err instanceof AuthError || err instanceof ApiError) && err instanceof Error) {
         setGlobalError(err.message);
@@ -112,45 +113,10 @@ export default function LoginScreen() {
             <Text style={styles.tagline}>Your trusted tutor-matching platform</Text>
           </View>
 
-          {/* ── Role Selector ── */}
-          <View style={styles.roleRow}>
-            {(['student', 'tutor', 'admin'] as Role[]).map((r) => (
-              <TouchableOpacity
-                key={r}
-                style={[styles.roleBtn, role === r && styles.roleBtnActive]}
-                onPress={() => {
-                  setRole(r);
-                  setGlobalError('');
-                  setEmailError('');
-                  setPasswordError('');
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`Sign in as ${r}`}
-              >
-                <Ionicons
-                  name={
-                    r === 'tutor'
-                      ? 'school-outline'
-                      : r === 'admin'
-                      ? 'shield-outline'
-                      : 'person-outline'
-                  }
-                  size={18}
-                  color={role === r ? Colors.textInverse : Colors.textSecondary}
-                />
-                <Text style={[styles.roleBtnText, role === r && styles.roleBtnTextActive]}>
-                  {r === 'tutor' ? 'Tutor' : r === 'admin' ? 'Admin' : 'Student'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
           {/* ── Card ── */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Welcome back</Text>
-            <Text style={styles.cardSubtitle}>
-              Sign in to your {role} account
-            </Text>
+            <Text style={styles.cardSubtitle}>Sign in to your account</Text>
 
             {/* Global error */}
             {globalError ? (
@@ -239,20 +205,13 @@ export default function LoginScreen() {
               )}
             </TouchableOpacity>
 
-            {/* Demo hint */}
-            <View style={styles.demoHint}>
-              <Ionicons name="information-circle-outline" size={14} color={Colors.textTertiary} />
-              <Text style={styles.demoHintText}>
-                Demo: <Text style={styles.demoCode}>{demoCredentials[role]}</Text>
-              </Text>
-            </View>
           </View>
 
           {/* ── Register link ── */}
           <View style={styles.footer}>
             <Text style={styles.footerText}>Don't have an account? </Text>
             <TouchableOpacity
-              onPress={() => router.push(`/(auth)/register?role=${role}` as never)}
+              onPress={() => router.push('/(auth)/register' as never)}
               accessibilityRole="button"
               accessibilityLabel="Go to register"
             >
@@ -293,35 +252,6 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     marginTop: Spacing.xs,
     textAlign: 'center',
-  },
-  // Role selector
-  roleRow: {
-    flexDirection: 'row',
-    backgroundColor: Colors.border,
-    borderRadius: Radius.lg,
-    padding: 3,
-    marginBottom: Spacing.lg,
-  },
-  roleBtn: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.xs,
-    height: 40,
-    borderRadius: Radius.md,
-  },
-  roleBtnActive: {
-    backgroundColor: Colors.primary,
-    ...Shadow.sm,
-  },
-  roleBtnText: {
-    fontSize: Typography.base,
-    fontWeight: Typography.semiBold,
-    color: Colors.textSecondary,
-  },
-  roleBtnTextActive: {
-    color: Colors.textInverse,
   },
   card: {
     backgroundColor: Colors.surface,
@@ -394,15 +324,6 @@ const styles = StyleSheet.create({
     fontWeight: Typography.semiBold,
     color: Colors.textInverse,
   },
-  demoHint: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: Spacing.base,
-    justifyContent: 'center',
-  },
-  demoHintText: { fontSize: Typography.xs, color: Colors.textTertiary },
-  demoCode: { fontWeight: Typography.semiBold, color: Colors.textSecondary },
   footer: {
     flexDirection: 'row',
     justifyContent: 'center',
