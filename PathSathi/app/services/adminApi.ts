@@ -1,7 +1,10 @@
 // services/adminApi.ts
-// Mock admin API — simulates real network calls with delay, success, and error states.
-// Phase 2: replace each function body with a real fetch() call.
-// All function signatures stay the same — screens never need to change.
+// Real API calls for the Admin module.
+// All functions use the shared apiClient from services/api.ts.
+// ApiError is re-exported from there — do not define a local one.
+
+import { apiClient, ApiError } from './api';
+export { ApiError };
 
 import type {
   AdminUser,
@@ -13,72 +16,35 @@ import type {
   UserFilters,
   UserStatus,
 } from '../types/admin';
-import {
-  ADMIN_USERS_STORE,
-  CLASS_LEVELS_STORE,
-  MODERATORS_STORE,
-  SUBJECTS_STORE,
-  getStats,
-} from '../mocks/adminStore';
-
-// Simulated network delay in milliseconds
-function delay(ms = 700): Promise<void> {
-  return new Promise((res) => setTimeout(res, ms));
-}
-
-// Custom error class — mirrors what a real API client would throw on 4xx/5xx
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'ApiError';
-  }
-}
 
 // ── GET /api/admin/stats ─────────────────────────────────────────
 export async function getAdminStats(): Promise<PlatformStats> {
-  await delay(800);
-  return { ...getStats() }; // return a copy so callers can't mutate the store
+  const { data } = await apiClient.get<PlatformStats>('/api/admin/stats');
+  return data;
 }
 
-// ── GET /api/admin/users?search=&role=&status= ───────────────────
-export async function getUsers(filters: UserFilters): Promise<AdminUser[]> {
-  await delay();
+// ── GET /api/admin/users ─────────────────────────────────────────
+export async function getUsers(
+  filters: UserFilters,
+  page = 1,
+  limit = 20,
+): Promise<{ items: AdminUser[]; total: number }> {
+  const params: Record<string, string | number> = { page, limit };
+  if (filters.search.trim()) params.search = filters.search.trim();
+  if (filters.role   !== 'all') params.role   = filters.role;
+  if (filters.status !== 'all') params.status = filters.status;
 
-  let results = [...ADMIN_USERS_STORE];
-
-  // Filter by search text (name or email, case-insensitive)
-  if (filters.search.trim()) {
-    const q = filters.search.toLowerCase();
-    results = results.filter(
-      (u) =>
-        u.name.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q),
-    );
-  }
-
-  // Filter by role
-  if (filters.role !== 'all') {
-    results = results.filter((u) => u.role === filters.role);
-  }
-
-  // Filter by status
-  if (filters.status !== 'all') {
-    results = results.filter((u) => u.status === filters.status);
-  }
-
-  return results.map((u) => ({ ...u })); // return copies
+  const { data } = await apiClient.get<{ items: AdminUser[]; total: number }>(
+    '/api/admin/users',
+    { params },
+  );
+  return data;
 }
 
 // ── GET /api/admin/users/:id ─────────────────────────────────────
 export async function getUserById(id: string): Promise<AdminUser> {
-  await delay(500);
-
-  const user = ADMIN_USERS_STORE.find((u) => u.id === id);
-  if (!user) throw new ApiError(404, 'User not found.');
-  return { ...user };
+  const { data } = await apiClient.get<AdminUser>(`/api/admin/users/${id}`);
+  return data;
 }
 
 // ── PATCH /api/admin/users/:id/status ───────────────────────────
@@ -86,61 +52,43 @@ export async function updateUserStatus(
   id: string,
   status: UserStatus,
 ): Promise<AdminUser> {
-  await delay(600);
-
-  const index = ADMIN_USERS_STORE.findIndex((u) => u.id === id);
-  if (index === -1) throw new ApiError(404, 'User not found.');
-
-  // Mutate the in-memory store
-  ADMIN_USERS_STORE[index] = { ...ADMIN_USERS_STORE[index], status };
-  return { ...ADMIN_USERS_STORE[index] };
+  const { data } = await apiClient.patch<AdminUser>(
+    `/api/admin/users/${id}/status`,
+    { status },
+  );
+  return data;
 }
 
 // ── GET /api/admin/moderators ────────────────────────────────────
 export async function getModerators(): Promise<Moderator[]> {
-  await delay();
-  return MODERATORS_STORE.map((m) => ({ ...m }));
+  const { data } = await apiClient.get<Moderator[]>('/api/admin/moderators');
+  return data;
 }
 
 // ── POST /api/admin/moderators ───────────────────────────────────
 export async function createModerator(
   form: CreateModeratorForm,
 ): Promise<Moderator> {
-  await delay(800);
-
-  // Check for duplicate email
-  const exists = MODERATORS_STORE.find(
-    (m) => m.email.toLowerCase() === form.email.toLowerCase(),
-  );
-  if (exists) throw new ApiError(409, 'A moderator with this email already exists.');
-
-  const newMod: Moderator = {
-    id: `mod-${Date.now()}`,
-    name: form.name.trim(),
-    email: form.email.toLowerCase().trim(),
-    joinedAt: new Date().toISOString(),
-  };
-
-  MODERATORS_STORE.unshift(newMod); // add to front so it appears at the top
-  return { ...newMod };
+  const { data } = await apiClient.post<Moderator>('/api/admin/moderators', {
+    name:     form.name.trim(),
+    email:    form.email.trim().toLowerCase(),
+    password: form.password,
+  });
+  return data;
 }
 
 // ── DELETE /api/admin/moderators/:id ────────────────────────────
 export async function deleteModerator(id: string): Promise<void> {
-  await delay(600);
-
-  const index = MODERATORS_STORE.findIndex((m) => m.id === id);
-  if (index === -1) throw new ApiError(404, 'Moderator not found.');
-
-  MODERATORS_STORE.splice(index, 1);
+  await apiClient.delete(`/api/admin/moderators/${id}`);
 }
 
-// ── GET /api/admin/categories?type= ─────────────────────────────
+// ── GET /api/categories?type= ────────────────────────────────────
+// Categories list comes from the shared GET /api/categories endpoint.
 export async function getCategories(type: CategoryType): Promise<Category[]> {
-  await delay(500);
-
-  const store = type === 'subject' ? SUBJECTS_STORE : CLASS_LEVELS_STORE;
-  return store.map((c) => ({ ...c }));
+  const { data } = await apiClient.get<Category[]>('/api/categories', {
+    params: { type },
+  });
+  return data;
 }
 
 // ── POST /api/admin/categories ───────────────────────────────────
@@ -148,23 +96,11 @@ export async function createCategory(
   name: string,
   type: CategoryType,
 ): Promise<Category> {
-  await delay(600);
-
-  const store = type === 'subject' ? SUBJECTS_STORE : CLASS_LEVELS_STORE;
-
-  // Duplicate check (case-insensitive)
-  const dup = store.find((c) => c.name.toLowerCase() === name.trim().toLowerCase());
-  if (dup) throw new ApiError(409, `"${name}" already exists in this category.`);
-
-  const prefix = type === 'subject' ? 'subj' : 'cl';
-  const newCat: Category = {
-    id: `${prefix}-${Date.now()}`,
+  const { data } = await apiClient.post<Category>('/api/admin/categories', {
     name: name.trim(),
     type,
-  };
-
-  store.push(newCat);
-  return { ...newCat };
+  });
+  return data;
 }
 
 // ── PATCH /api/admin/categories/:id ─────────────────────────────
@@ -172,37 +108,14 @@ export async function updateCategory(
   id: string,
   name: string,
 ): Promise<Category> {
-  await delay(600);
-
-  // Search both stores
-  for (const store of [SUBJECTS_STORE, CLASS_LEVELS_STORE]) {
-    const index = store.findIndex((c) => c.id === id);
-    if (index !== -1) {
-      // Duplicate check within same store
-      const dup = store.find(
-        (c) => c.name.toLowerCase() === name.trim().toLowerCase() && c.id !== id,
-      );
-      if (dup) throw new ApiError(409, `"${name}" already exists in this category.`);
-
-      store[index] = { ...store[index], name: name.trim() };
-      return { ...store[index] };
-    }
-  }
-
-  throw new ApiError(404, 'Category not found.');
+  const { data } = await apiClient.patch<Category>(
+    `/api/admin/categories/${id}`,
+    { name: name.trim() },
+  );
+  return data;
 }
 
 // ── DELETE /api/admin/categories/:id ────────────────────────────
 export async function deleteCategory(id: string): Promise<void> {
-  await delay(500);
-
-  for (const store of [SUBJECTS_STORE, CLASS_LEVELS_STORE]) {
-    const index = store.findIndex((c) => c.id === id);
-    if (index !== -1) {
-      store.splice(index, 1);
-      return;
-    }
-  }
-
-  throw new ApiError(404, 'Category not found.');
+  await apiClient.delete(`/api/admin/categories/${id}`);
 }

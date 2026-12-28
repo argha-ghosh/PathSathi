@@ -1,8 +1,7 @@
 // app/(admin)/users/index.tsx
 // ManageUsersScreen — searchable, filterable list of all platform users.
 //
-// States: loading → ErrorView → EmptyView → FlatList of users
-// Tapping a row navigates to UserDetailScreen via stack push.
+// States: loading → ErrorView → EmptyView → FlatList of users + Load more
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
@@ -19,92 +18,110 @@ import { Ionicons } from '@expo/vector-icons';
 import { getUsers } from '../../../services/adminApi';
 import type { AdminUser, UserFilters, UserRole, UserStatus } from '../../../types/admin';
 
-import SearchBar from '../../../components/admin/SearchBar';
-import FilterChips from '../../../components/admin/FilterChips';
-import Avatar from '../../../components/admin/Avatar';
-import StatusBadge from '../../../components/admin/StatusBadge';
-import ErrorView from '../../../components/admin/ErrorView';
-import EmptyView from '../../../components/admin/EmptyView';
+import SearchBar    from '../../../components/admin/SearchBar';
+import FilterChips  from '../../../components/admin/FilterChips';
+import Avatar       from '../../../components/admin/Avatar';
+import StatusBadge  from '../../../components/admin/StatusBadge';
+import ErrorView    from '../../../components/admin/ErrorView';
+import EmptyView    from '../../../components/admin/EmptyView';
 import ScreenContainer from '../../../components/admin/ScreenContainer';
 import { Colors, Spacing, Radius, Typography, Shadow } from '../../../constants/theme';
 
-// Options for the role and status filter chips
 const ROLE_OPTIONS: { label: string; value: UserRole | 'all' }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Student', value: 'student' },
-  { label: 'Tutor', value: 'tutor' },
+  { label: 'All',       value: 'all' },
+  { label: 'Student',   value: 'student' },
+  { label: 'Tutor',     value: 'tutor' },
   { label: 'Moderator', value: 'moderator' },
 ];
 
 const STATUS_OPTIONS: { label: string; value: UserStatus | 'all' }[] = [
-  { label: 'All', value: 'all' },
-  { label: 'Active', value: 'active' },
+  { label: 'All',       value: 'all' },
+  { label: 'Active',    value: 'active' },
   { label: 'Suspended', value: 'suspended' },
-  { label: 'Banned', value: 'banned' },
+  { label: 'Banned',    value: 'banned' },
 ];
 
-export default function ManageUsersScreen() {
-  const [users, setUsers] = useState<AdminUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+const PAGE_LIMIT = 20;
 
-  // Filter state — search text is separate so we can debounce it
-  const [searchText, setSearchText] = useState('');
-  const [roleFilter, setRoleFilter] = useState<UserRole | 'all'>('all');
+export default function ManageUsersScreen() {
+  const [users,    setUsers]    = useState<AdminUser[]>([]);
+  const [total,    setTotal]    = useState(0);
+  const [page,     setPage]     = useState(1);
+  const [loading,  setLoading]  = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [error,    setError]    = useState<string | null>(null);
+
+  const [searchText,   setSearchText]   = useState('');
+  const [roleFilter,   setRoleFilter]   = useState<UserRole | 'all'>('all');
   const [statusFilter, setStatusFilter] = useState<UserStatus | 'all'>('all');
 
-  // Debounce ref: we wait 400ms after the user stops typing before fetching
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Track whether the component is still mounted to avoid state-on-unmount warnings
-  const mountedRef = useRef(true);
+  const mountedRef  = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
     return () => { mountedRef.current = false; };
   }, []);
 
-  const fetchUsers = useCallback(
-    async (filters: UserFilters) => {
-      setError(null);
-      try {
-        const data = await getUsers(filters);
-        if (mountedRef.current) setUsers(data);
-      } catch (err) {
-        if (mountedRef.current)
-          setError(err instanceof Error ? err.message : 'Failed to load users.');
-      } finally {
-        if (mountedRef.current) setLoading(false);
-      }
-    },
-    [],
+  const buildFilters = useCallback(
+    (): UserFilters => ({ search: searchText, role: roleFilter, status: statusFilter }),
+    [searchText, roleFilter, statusFilter],
   );
 
-  // Re-fetch whenever role or status filter changes immediately
-  useEffect(() => {
+  // Fresh fetch — resets page to 1
+  const fetchFresh = useCallback(async (filters: UserFilters) => {
+    setError(null);
     setLoading(true);
-    void fetchUsers({ search: searchText, role: roleFilter, status: statusFilter });
-  }, [roleFilter, statusFilter, fetchUsers]);
+    try {
+      const res = await getUsers(filters, 1, PAGE_LIMIT);
+      if (!mountedRef.current) return;
+      setUsers(res.items);
+      setTotal(res.total);
+      setPage(1);
+    } catch (err) {
+      if (mountedRef.current)
+        setError(err instanceof Error ? err.message : 'Failed to load users.');
+    } finally {
+      if (mountedRef.current) setLoading(false);
+    }
+  }, []);
 
-  // Debounce search text so we don't call the API on every keystroke.
-  // roleFilter and statusFilter are intentionally excluded — the effect above
-  // handles those changes immediately without debouncing.
+  // Load more — appends next page
+  async function fetchMore() {
+    if (loadingMore || users.length >= total) return;
+    const nextPage = page + 1;
+    setLoadingMore(true);
+    try {
+      const res = await getUsers(buildFilters(), nextPage, PAGE_LIMIT);
+      if (!mountedRef.current) return;
+      setUsers((prev) => [...prev, ...res.items]);
+      setPage(nextPage);
+    } catch {
+      // silently ignore load-more errors
+    } finally {
+      if (mountedRef.current) setLoadingMore(false);
+    }
+  }
+
+  // Re-fetch when role or status filter changes immediately
+  useEffect(() => {
+    void fetchFresh({ search: searchText, role: roleFilter, status: statusFilter });
   // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [roleFilter, statusFilter]);
+
+  // Debounce search
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
-      setLoading(true);
-      void fetchUsers({ search: searchText, role: roleFilter, status: statusFilter });
+      void fetchFresh({ search: searchText, role: roleFilter, status: statusFilter });
     }, 400);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
+    return () => { if (debounceRef.current) clearTimeout(debounceRef.current); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchText]);
 
   function handleRetry() {
-    setLoading(true);
-    void fetchUsers({ search: searchText, role: roleFilter, status: statusFilter });
+    void fetchFresh(buildFilters());
   }
 
-  // ── Render a single user row ─────────────────────────────────
   function renderUser({ item }: { item: AdminUser }) {
     return (
       <TouchableOpacity
@@ -115,7 +132,6 @@ export default function ManageUsersScreen() {
         accessibilityLabel={`View ${item.name}`}
       >
         <Avatar name={item.name} size={44} />
-
         <View style={styles.rowContent}>
           <Text style={styles.rowName} numberOfLines={1}>{item.name}</Text>
           <Text style={styles.rowEmail} numberOfLines={1}>{item.email}</Text>
@@ -124,7 +140,6 @@ export default function ManageUsersScreen() {
             <StatusBadge status={item.status} />
           </View>
         </View>
-
         <Ionicons name="chevron-forward" size={20} color={Colors.textTertiary} />
       </TouchableOpacity>
     );
@@ -136,7 +151,6 @@ export default function ManageUsersScreen() {
 
   return (
     <ScreenContainer padHorizontal={false}>
-      {/* Search + filters sit above the list */}
       <View style={styles.filterArea}>
         <SearchBar
           value={searchText}
@@ -157,7 +171,6 @@ export default function ManageUsersScreen() {
         />
       </View>
 
-      {/* Loading overlay inside the list area */}
       {loading ? (
         <View style={styles.listLoading}>
           <ActivityIndicator size="large" color={Colors.primary} />
@@ -177,6 +190,21 @@ export default function ManageUsersScreen() {
               title="No users found"
               subtitle="Try adjusting your search or filters."
             />
+          }
+          ListFooterComponent={
+            users.length < total ? (
+              <TouchableOpacity
+                style={styles.loadMore}
+                onPress={fetchMore}
+                disabled={loadingMore}
+                accessibilityRole="button"
+                accessibilityLabel="Load more users"
+              >
+                {loadingMore
+                  ? <ActivityIndicator size="small" color={Colors.primary} />
+                  : <Text style={styles.loadMoreText}>Load more</Text>}
+              </TouchableOpacity>
+            ) : null
           }
           ItemSeparatorComponent={() => <View style={styles.separator} />}
           showsVerticalScrollIndicator={false}
@@ -233,5 +261,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: Spacing.xs,
     marginTop: 4,
+  },
+  loadMore: {
+    alignItems: 'center',
+    paddingVertical: Spacing.md,
+  },
+  loadMoreText: {
+    fontSize: Typography.sm,
+    color: Colors.primary,
+    fontWeight: Typography.semiBold,
   },
 });
