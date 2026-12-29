@@ -1,8 +1,8 @@
-
-import { useDemoAuth } from "@/context/demo-auth";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { Tabs, usePathname, useRouter } from "expo-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Colors, Radius, Spacing, TouchTarget, Typography } from '@/constants/theme';
+import { useDemoAuth } from '@/context/demo-auth';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Tabs, usePathname, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   BackHandler,
@@ -13,88 +13,75 @@ import {
   StyleSheet,
   Text,
   View,
-} from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-const PRIMARY = "#0D9488";
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const DRAWER_WIDTH = Math.min(
-  Dimensions.get("window").width * 0.82,
-  320
+  Dimensions.get('window').width * 0.82,
+  320,
 );
 
 type Destination =
-  | "/moderator"
-  | "/moderator/verify"
-  | "/moderator/reports"
-  | "/moderator/history"
-  | "/moderator/account";
-
+  | '/moderator'
+  | '/moderator/verify'
+  | '/moderator/reports'
+  | '/moderator/history'
+  | '/moderator/account';
 
 const TAB_PATHS: Destination[] = [
-  "/moderator",
-  "/moderator/verify",
-  "/moderator/reports",
-  "/moderator/history",
-  "/moderator/account",
+  '/moderator',
+  '/moderator/verify',
+  '/moderator/reports',
+  '/moderator/history',
+  '/moderator/account',
 ];
-
 
 type MenuItem = {
   title: string;
-  icon: React.ComponentProps<typeof Ionicons>["name"];
+  icon: React.ComponentProps<typeof Ionicons>['name'];
   path: Destination;
 };
 
 const MENU_ITEMS: MenuItem[] = [
   {
-    title: "Home",
-    icon: "home-outline",
-    path: "/moderator",
+    title: 'Home',
+    icon: 'home-outline',
+    path: '/moderator',
   },
   {
-    title: "Verify",
-    icon: "checkmark-circle-outline",
-    path: "/moderator/verify",
+    title: 'Verify',
+    icon: 'checkmark-circle-outline',
+    path: '/moderator/verify',
   },
   {
-    title: "Reports",
-    icon: "flag-outline",
-    path: "/moderator/reports",
+    title: 'Reports',
+    icon: 'flag-outline',
+    path: '/moderator/reports',
   },
   {
-    title: "History",
-    icon: "time-outline",
-    path: "/moderator/history",
+    title: 'History',
+    icon: 'time-outline',
+    path: '/moderator/history',
   },
 ];
 
 export default function ModeratorTabsLayout() {
   const router = useRouter();
+  const pathname = usePathname();
+  const tabHistory = useRef<Destination[]>(['/moderator']);
 
-const pathname = usePathname();
-
-const tabHistory = useRef<Destination[]>([
-  "/moderator",
-]);
-
-const isDashboard =
-  pathname === "/moderator" ||
-  pathname === "/moderator/";
+  const isDashboard =
+    pathname === '/moderator' || pathname === '/moderator/';
 
   const insets = useSafeAreaInsets();
   const { currentUser, logout } = useDemoAuth();
-
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const slideX = useRef(
-    new Animated.Value(-DRAWER_WIDTH)
-  ).current;
+  const slideX = useRef(new Animated.Value(-DRAWER_WIDTH)).current;
 
   useEffect(() => {
     if (drawerOpen) {
       slideX.setValue(-DRAWER_WIDTH);
-
       Animated.timing(slideX, {
         toValue: 0,
         duration: 230,
@@ -120,70 +107,61 @@ const isDashboard =
 
   const handleLogout = () => {
     closeDrawer(() => {
-      logout();
-      router.replace("/login");
+      void logout();
+      router.replace('/login');
     });
   };
 
-// Remember which Moderator tabs were visited.
-useEffect(() => {
-  if (!TAB_PATHS.includes(pathname as Destination)) {
-    return;
-  }
-
-  const currentTab = pathname as Destination;
-  const history = tabHistory.current;
-
-  if (history[history.length - 1] !== currentTab) {
-    history.push(currentTab);
-  }
-}, [pathname]);
-
-// Return to the previous Moderator tab.
-const handleBack = useCallback(() => {
-  const history = tabHistory.current;
-
-  if (history.length > 1) {
-    history.pop();
-  }
-
-  const previous =
-    history[history.length - 1] ?? "/moderator";
-
-  router.navigate(previous);
-}, [router]);
-
-// Handle the Android system Back button.
-useEffect(() => {
-  if (Platform.OS !== "android") {
-    return;
-  }
-
-  const subscription = BackHandler.addEventListener(
-    "hardwareBackPress",
-    () => {
-      // Allow Stack navigation to handle detail screens.
-      if (!TAB_PATHS.includes(pathname as Destination)) {
-        return false;
-      }
-
-      // Never go from Dashboard back to Login.
-      if (isDashboard) {
-        return true;
-      }
-
-      handleBack();
-      return true;
+  useEffect(() => {
+    if (!TAB_PATHS.includes(pathname as Destination)) {
+      return;
     }
-  );
 
-  return () => subscription.remove();
-}, [pathname, isDashboard, handleBack]);
+    const currentTab = pathname as Destination;
+    const history = tabHistory.current;
+
+    if (history[history.length - 1] !== currentTab) {
+      history.push(currentTab);
+    }
+  }, [pathname]);
+
+  const handleBack = useCallback(() => {
+    const history = tabHistory.current;
+
+    if (history.length > 1) {
+      history.pop();
+    }
+
+    const previous = history[history.length - 1] ?? '/moderator';
+    router.navigate(previous);
+  }, [router]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') {
+      return;
+    }
+
+    const subscription = BackHandler.addEventListener(
+      'hardwareBackPress',
+      () => {
+        if (!TAB_PATHS.includes(pathname as Destination)) {
+          return false;
+        }
+        if (isDashboard) {
+          return true;
+        }
+        handleBack();
+        return true;
+      },
+    );
+
+    return () => subscription.remove();
+  }, [pathname, isDashboard, handleBack]);
 
   return (
     <>
       <Tabs
-      backBehavior="none"
+        backBehavior="none"
         screenOptions={{
           header: () => (
             <View
@@ -192,81 +170,73 @@ useEffect(() => {
                 { paddingTop: insets.top + 6 },
               ]}
             >
-             
-<View style={styles.headerLeft}>
-  {!isDashboard && (
-    <Pressable
-      style={styles.headerButton}
-      onPress={handleBack}
-      accessibilityRole="button"
-      accessibilityLabel="Go back"
-    >
-      <Ionicons
-        name="arrow-back-outline"
-        size={25}
-        color="#111827"
-      />
-    </Pressable>
-  )}
+              <View style={styles.headerLeft}>
+                {!isDashboard && (
+                  <Pressable
+                    style={styles.headerButton}
+                    onPress={handleBack}
+                    accessibilityRole="button"
+                    accessibilityLabel="Go back"
+                  >
+                    <Ionicons
+                      name="arrow-back-outline"
+                      size={25}
+                      color={Colors.textPrimary}
+                    />
+                  </Pressable>
+                )}
 
-  <Pressable
-    style={styles.headerButton}
-    onPress={() => setDrawerOpen(true)}
-    accessibilityRole="button"
-    accessibilityLabel="Open menu"
-  >
-    <Ionicons
-      name="menu-outline"
-      size={28}
-      color="#111827"
-    />
-  </Pressable>
-</View>
+                <Pressable
+                  style={styles.headerButton}
+                  onPress={() => setDrawerOpen(true)}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open menu"
+                >
+                  <Ionicons
+                    name="menu-outline"
+                    size={28}
+                    color={Colors.textPrimary}
+                  />
+                </Pressable>
+              </View>
 
-
-              <Text style={styles.brandName}>
-                PathSathi
-              </Text>
+              <Text style={styles.brandName}>PathSathi</Text>
 
               <Pressable
                 style={styles.headerButton}
-                onPress={() =>
-                  router.navigate("/moderator/account")
-                }
+                onPress={() => router.navigate('/moderator/account')}
+                accessibilityRole="button"
+                accessibilityLabel="Open my account"
               >
                 <Ionicons
                   name="person-circle-outline"
                   size={29}
-                  color={PRIMARY}
+                  color={Colors.primary}
                 />
               </Pressable>
             </View>
           ),
-          tabBarActiveTintColor: PRIMARY,
-          tabBarInactiveTintColor: "#8995A5",
+          tabBarActiveTintColor: Colors.primary,
+          tabBarInactiveTintColor: Colors.textTertiary,
           tabBarLabelStyle: {
             fontSize: 10,
-            fontWeight: "600",
+            fontWeight: Typography.semiBold,
           },
           tabBarStyle: {
             height: 59 + Math.max(insets.bottom, 8),
             paddingTop: 8,
             paddingBottom: Math.max(insets.bottom, 8),
-            backgroundColor: "#FFFFFF",
-            borderTopColor: "#E5E7EB",
+            backgroundColor: Colors.surface,
+            borderTopColor: Colors.border,
           },
         }}
       >
         <Tabs.Screen
           name="account"
           options={{
-            title: "Account",
+            title: 'Account',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons
-                name="person-circle-outline"
-                size={size}
-                color={color}
-              />
+              <Ionicons name="person-circle-outline" size={size} color={color} />
             ),
           }}
         />
@@ -274,13 +244,9 @@ useEffect(() => {
         <Tabs.Screen
           name="index"
           options={{
-            title: "Home",
+            title: 'Home',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons
-                name="home-outline"
-                size={size}
-                color={color}
-              />
+              <Ionicons name="home-outline" size={size} color={color} />
             ),
           }}
         />
@@ -288,13 +254,9 @@ useEffect(() => {
         <Tabs.Screen
           name="verify"
           options={{
-            title: "Verify",
+            title: 'Verify',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons
-                name="checkmark-circle-outline"
-                size={size}
-                color={color}
-              />
+              <Ionicons name="checkmark-circle-outline" size={size} color={color} />
             ),
           }}
         />
@@ -302,13 +264,9 @@ useEffect(() => {
         <Tabs.Screen
           name="reports"
           options={{
-            title: "Reports",
+            title: 'Reports',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons
-                name="flag-outline"
-                size={size}
-                color={color}
-              />
+              <Ionicons name="flag-outline" size={size} color={color} />
             ),
           }}
         />
@@ -316,13 +274,9 @@ useEffect(() => {
         <Tabs.Screen
           name="history"
           options={{
-            title: "History",
+            title: 'History',
             tabBarIcon: ({ color, size }) => (
-              <Ionicons
-                name="time-outline"
-                size={size}
-                color={color}
-              />
+              <Ionicons name="time-outline" size={size} color={color} />
             ),
           }}
         />
@@ -350,18 +304,16 @@ useEffect(() => {
             <View style={styles.drawerHeader}>
               <View style={styles.avatar}>
                 <Text style={styles.avatarText}>
-                  {(currentUser?.fullName ?? "M")
-                    .charAt(0)
-                    .toUpperCase()}
+                  {(currentUser?.fullName ?? 'M').charAt(0).toUpperCase()}
                 </Text>
               </View>
 
               <Text style={styles.userName}>
-                {currentUser?.fullName ?? "Moderator"}
+                {currentUser?.fullName ?? 'Moderator'}
               </Text>
 
               <Text style={styles.userEmail}>
-                {currentUser?.email ?? ""}
+                {currentUser?.email ?? ''}
               </Text>
             </View>
 
@@ -371,22 +323,12 @@ useEffect(() => {
                   key={item.path}
                   style={styles.menuItem}
                   onPress={() => navigateTo(item.path)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Go to ${item.title}`}
                 >
-                  <Ionicons
-                    name={item.icon}
-                    size={23}
-                    color="#334155"
-                  />
-
-                  <Text style={styles.menuText}>
-                    {item.title}
-                  </Text>
-
-                  <Ionicons
-                    name="chevron-forward"
-                    size={17}
-                    color="#94A3B8"
-                  />
+                  <Ionicons name={item.icon} size={23} color={Colors.textSecondary} />
+                  <Text style={styles.menuText}>{item.title}</Text>
+                  <Ionicons name="chevron-forward" size={17} color={Colors.textTertiary} />
                 </Pressable>
               ))}
             </View>
@@ -394,34 +336,22 @@ useEffect(() => {
             <View style={styles.drawerFooter}>
               <Pressable
                 style={styles.menuItem}
-                onPress={() =>
-                  navigateTo("/moderator/account")
-                }
+                onPress={() => navigateTo('/moderator/account')}
+                accessibilityRole="button"
+                accessibilityLabel="Go to My Account"
               >
-                <Ionicons
-                  name="person-outline"
-                  size={23}
-                  color="#334155"
-                />
-
-                <Text style={styles.menuText}>
-                  My Account
-                </Text>
+                <Ionicons name="person-outline" size={23} color={Colors.textSecondary} />
+                <Text style={styles.menuText}>My Account</Text>
               </Pressable>
 
               <Pressable
                 style={styles.logoutButton}
                 onPress={handleLogout}
+                accessibilityRole="button"
+                accessibilityLabel="Log out"
               >
-                <Ionicons
-                  name="log-out-outline"
-                  size={23}
-                  color="#DC2626"
-                />
-
-                <Text style={styles.logoutText}>
-                  Log Out
-                </Text>
+                <Ionicons name="log-out-outline" size={23} color={Colors.error} />
+                <Text style={styles.logoutText}>Log Out</Text>
               </Pressable>
             </View>
           </Animated.View>
@@ -429,6 +359,8 @@ useEffect(() => {
           <Pressable
             style={styles.backdrop}
             onPress={() => closeDrawer()}
+            accessibilityRole="button"
+            accessibilityLabel="Close menu"
           />
         </View>
       </Modal>
@@ -438,73 +370,73 @@ useEffect(() => {
 
 const styles = StyleSheet.create({
   headerLeft: {
-  flexDirection: "row",
-  alignItems: "center",
-  gap: 6,
-},
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   header: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.base,
     paddingBottom: 10,
-    backgroundColor: "#F7F8FC",
+    backgroundColor: Colors.background,
     borderBottomWidth: 1,
-    borderBottomColor: "#E5E7EB",
+    borderBottomColor: Colors.border,
   },
   headerButton: {
-    width: 44,
-    height: 44,
-    backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    alignItems: "center",
-    justifyContent: "center",
+    width: TouchTarget,
+    height: TouchTarget,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   brandName: {
     fontSize: 19,
-    fontWeight: "700",
-    color: "#111827",
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
   },
   overlay: {
     flex: 1,
-    flexDirection: "row",
-    backgroundColor: "rgba(10,20,40,0.45)",
+    flexDirection: 'row',
+    backgroundColor: Colors.overlay,
   },
   drawer: {
-    height: "100%",
-    backgroundColor: "#FFFFFF",
+    height: '100%',
+    backgroundColor: Colors.surface,
   },
   backdrop: {
     flex: 1,
   },
   drawerHeader: {
     paddingHorizontal: 22,
-    paddingBottom: 24,
+    paddingBottom: Spacing.xl,
     borderBottomWidth: 1,
-    borderBottomColor: "#E5E7EB",
+    borderBottomColor: Colors.border,
   },
   avatar: {
     width: 58,
     height: 58,
     borderRadius: 18,
-    backgroundColor: "#F0FDFA",
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: Colors.primarySurface,
+    alignItems: 'center',
+    justifyContent: 'center',
     marginBottom: 14,
   },
   avatarText: {
-    color: PRIMARY,
+    color: Colors.primary,
     fontSize: 25,
-    fontWeight: "700",
+    fontWeight: Typography.bold,
   },
   userName: {
     fontSize: 19,
-    fontWeight: "700",
-    color: "#111827",
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
   },
   userEmail: {
-    color: "#64748B",
-    fontSize: 12,
+    color: Colors.textSecondary,
+    fontSize: Typography.sm,
     marginTop: 5,
   },
   menuList: {
@@ -512,39 +444,41 @@ const styles = StyleSheet.create({
     paddingTop: 18,
   },
   menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 13,
     paddingHorizontal: 13,
     paddingVertical: 15,
-    borderRadius: 12,
+    minHeight: TouchTarget,
+    borderRadius: Radius.lg,
   },
   menuText: {
     flex: 1,
-    color: "#334155",
-    fontSize: 15,
-    fontWeight: "600",
+    color: Colors.textSecondary,
+    fontSize: Typography.md,
+    fontWeight: Typography.semiBold,
   },
   drawerFooter: {
-    marginTop: "auto",
+    marginTop: 'auto',
     paddingHorizontal: 13,
     paddingTop: 14,
     borderTopWidth: 1,
-    borderTopColor: "#E5E7EB",
+    borderTopColor: Colors.border,
   },
   logoutButton: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 13,
-    backgroundColor: "#FFF2F2",
+    backgroundColor: Colors.errorSurface,
     paddingHorizontal: 13,
-    paddingVertical: 16,
-    borderRadius: 12,
+    paddingVertical: Spacing.base,
+    minHeight: TouchTarget,
+    borderRadius: Radius.lg,
     marginTop: 7,
   },
   logoutText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "#DC2626",
+    fontSize: Typography.md,
+    fontWeight: Typography.bold,
+    color: Colors.error,
   },
 });

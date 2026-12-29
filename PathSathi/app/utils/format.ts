@@ -45,18 +45,13 @@ export function timeAgo(dateString: string): string {
   return `${diffMo} month${diffMo !== 1 ? 's' : ''} ago`;
 }
 
-/**
- * Truncates a string to maxLength and appends "…" if needed.
- */
+
 export function truncate(text: string, maxLength: number): string {
   if (text.length <= maxLength) return text;
   return text.slice(0, maxLength - 1) + '…';
 }
 
-/**
- * Returns the user's initials from a full name (up to 2 chars).
- * e.g. "Arif Hassan" → "AH"
- */
+
 export function getInitials(name: string): string {
   const parts = name.trim().split(/\s+/);
   if (parts.length === 0 || parts[0] === '') return '?';

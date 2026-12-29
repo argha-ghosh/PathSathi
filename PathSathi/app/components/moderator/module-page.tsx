@@ -1,11 +1,13 @@
+// components/moderator/module-page.tsx
 
+import { Colors, Radius, Shadow, Spacing, TouchTarget, Typography } from '@/constants/theme';
 import {
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
-} from "react-native";
+} from 'react-native';
 
 type Item = {
   title: string;
@@ -35,26 +37,24 @@ export default function ModulePage({
       <View style={styles.wrapper}>
         <Text style={styles.title}>{title}</Text>
 
-        <Text style={styles.subtitle}>
-          {subtitle}
-        </Text>
+        <Text style={styles.subtitle}>{subtitle}</Text>
 
         {onAction && (
           <Pressable
             style={styles.actionButton}
             onPress={onAction}
+            accessibilityRole="button"
+            accessibilityLabel={actionLabel ?? 'Action'}
           >
             <Text style={styles.actionText}>
-              {actionLabel ?? "Action"}
+              {actionLabel ?? 'Action'}
             </Text>
           </Pressable>
         )}
 
         {items.map((item, index) => (
           <View key={index} style={styles.card}>
-            <Text style={styles.cardTitle}>
-              {item.title}
-            </Text>
+            <Text style={styles.cardTitle}>{item.title}</Text>
 
             <Text style={styles.cardDescription}>
               {item.description}
@@ -69,61 +69,63 @@ export default function ModulePage({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#F7F8FC",
+    backgroundColor: Colors.background,
   },
   content: {
-    padding: 20,
-    paddingTop: 55,
-    paddingBottom: 40,
-    alignItems: "center",
+    padding: Spacing.lg,
+    paddingTop: Spacing['2xl'],
+    paddingBottom: Spacing['3xl'],
+    alignItems: 'center',
   },
   wrapper: {
-    width: "100%",
+    width: '100%',
     maxWidth: 650,
   },
   title: {
-    fontSize: 28,
-    fontWeight: "700",
-    color: "#111827",
+    fontSize: Typography['4xl'],
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
   },
   subtitle: {
-    fontSize: 15,
-    color: "#6B7280",
-    marginTop: 8,
-    marginBottom: 24,
+    fontSize: Typography.md,
+    color: Colors.textSecondary,
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.xl,
   },
   actionButton: {
-    alignSelf: "flex-end",
+    alignSelf: 'flex-end',
     borderWidth: 1,
-    borderColor: "#DCE1E8",
-    backgroundColor: "#FFFFFF",
-    borderRadius: 10,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    marginBottom: 20,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.base,
+    minHeight: TouchTarget,
+    justifyContent: 'center',
+    marginBottom: Spacing.lg,
   },
   actionText: {
-    color: "#DC2626",
-    fontSize: 14,
-    fontWeight: "600",
+    color: Colors.error,
+    fontSize: Typography.base,
+    fontWeight: Typography.semiBold,
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 16,
-    padding: 20,
-    marginBottom: 14,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
+    padding: Spacing.lg,
+    marginBottom: Spacing.md,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: Colors.border,
+    ...Shadow.sm,
   },
   cardTitle: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#111827",
+    fontSize: Typography.xl,
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
   },
   cardDescription: {
-    fontSize: 14,
-    color: "#6B7280",
-    marginTop: 8,
+    fontSize: Typography.base,
+    color: Colors.textSecondary,
+    marginTop: Spacing.sm,
     lineHeight: 21,
   },
 });
