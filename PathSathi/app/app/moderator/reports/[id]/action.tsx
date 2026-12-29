@@ -1,172 +1,339 @@
-
-import { useReports, type ReportDecision } from "@/context/reports";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
 import {
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    TextInput,
-    View,
-} from "react-native";
+  confirmAction,
+  EmptyState,
+  ErrorState,
+  LoadingState,
+} from '@/components/moderator/feedback';
+import { Colors, Radius, Shadow, Spacing, TouchTarget, Typography } from '@/constants/theme';
+import { useModeration } from '@/context/moderation';
+import { useReports } from '@/context/reports';
+import { ApiError } from '@/services/api';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+
+type ActionChoice = 'warn' | 'escalate';
 
 export default function ModerationActionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { reports, resolveReport } = useReports();
+  const { reports, status, error, submittingId, refreshReports, resolveReport } =
+    useReports();
+  const { refreshDashboard } = useModeration();
 
-  const [decision, setDecision] =
-    useState<"Warned" | "Escalated">("Warned");
-  const [reason, setReason] = useState("");
-  const [error, setError] = useState("");
+  const [decision, setDecision] = useState<ActionChoice>('warn');
+  const [note, setNote] = useState('');
+  const [validationError, setValidationError] = useState('');
+  const [submitError, setSubmitError] = useState('');
 
   const report = reports.find((item) => item.id === id);
+  const isSubmitting = Boolean(id && submittingId === id);
 
-  if (!report) return <Text>Report not found.</Text>;
+  if (status === 'loading' && !report) {
+    return <LoadingState message="Loading report..." />;
+  }
+
+  if (status === 'error' && !report) {
+    return (
+      <ErrorState
+        title="Could not load report"
+        message={error ?? 'Please try again.'}
+        onRetry={() => void refreshReports()}
+      />
+    );
+  }
+
+  if (!report) {
+    return (
+      <View style={styles.emptyWrap}>
+        <EmptyState
+          icon="flag-outline"
+          title="Report not found"
+          message="This report is no longer available."
+        />
+      </View>
+    );
+  }
+
+  const targetName = report.targetUserName ?? 'Unknown user';
+
+  const runSubmit = async (cleanNote: string) => {
+    setSubmitError('');
+    try {
+      await resolveReport(report.id, decision, cleanNote);
+      void refreshDashboard();
+      if (Platform.OS !== 'web') {
+        Alert.alert(
+          decision === 'warn' ? 'Warning Issued' : 'Escalated to Admin',
+          decision === 'warn'
+            ? `A warning was recorded for ${targetName} and the report is now actioned.`
+            : `This case was escalated to an administrator for review.`,
+        );
+      }
+      router.replace('/moderator/reports');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to submit action.';
+      setSubmitError(msg);
+      if (err instanceof ApiError && err.status === 409) {
+        void refreshReports();
+      }
+    }
+  };
 
   const handleSubmit = () => {
-    if (report.status !== "Open") return;
+    if (isSubmitting || report.status !== 'open' || report.targetMissing) return;
 
-    const cleanReason = reason.trim();
-
-    if (cleanReason.length < 10 || cleanReason.length > 500) {
-      setError("Reason must contain 10 to 500 characters.");
+    const cleanNote = note.trim();
+    if (cleanNote.length < 10 || cleanNote.length > 500) {
+      setValidationError('Reason must contain 10 to 500 characters.');
       return;
     }
 
-    resolveReport(
-      report.id,
-      decision as ReportDecision,
-      cleanReason
-    );
-
-    router.replace("/moderator/reports");
+    confirmAction({
+      title: decision === 'warn' ? 'Confirm Warning' : 'Confirm Escalation',
+      message:
+        decision === 'warn'
+          ? `Issue a formal warning to ${targetName}?`
+          : `Escalate this report involving ${targetName} to an admin?`,
+      confirmText: decision === 'warn' ? 'Warn User' : 'Escalate',
+      destructive: decision === 'warn',
+      onConfirm: () => {
+        void runSubmit(cleanNote);
+      },
+    });
   };
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.content}
+    <KeyboardAvoidingView
+      style={styles.flex}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
     >
-      <Text style={styles.title}>Moderation Action</Text>
-      <Text style={styles.subtitle}>{report.title}</Text>
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={styles.title}>Moderation Action</Text>
+        <Text style={styles.subtitle}>
+          {report.reason} · Target: {targetName}
+        </Text>
 
-      {report.status !== "Open" ? (
-        <Text>This report has already been processed.</Text>
-      ) : (
-        <View style={styles.card}>
-          <Text style={styles.label}>Select Action</Text>
-
-          <View style={styles.options}>
-            {(["Warned", "Escalated"] as const).map((item) => (
-              <Pressable
-                key={item}
-                style={[
-                  styles.option,
-                  decision === item && styles.selected,
-                ]}
-                onPress={() => setDecision(item)}
-              >
-                <Text
-                  style={[
-                    styles.optionText,
-                    decision === item && styles.selectedText,
-                  ]}
-                >
-                  {item === "Warned" ? "Warn User" : "Escalate to Admin"}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          <Text style={styles.hint}>
-            {decision === "Warned"
-              ? "Record a formal warning for the reported user."
-              : "Flag this report for review by an administrator."}
-          </Text>
-
-          <Text style={styles.label}>Action Reason</Text>
-
-          <TextInput
-            style={styles.input}
-            multiline
-            maxLength={500}
-            textAlignVertical="top"
-            placeholder="Explain the moderation decision"
-            value={reason}
-            onChangeText={(value) => {
-              setReason(value);
-              setError("");
-            }}
+        {report.status !== 'open' ? (
+          <EmptyState
+            icon="checkmark-circle-outline"
+            title="Already processed"
+            message="This report has already been processed."
           />
+        ) : report.targetMissing ? (
+          <EmptyState
+            icon="alert-circle-outline"
+            title="Target no longer exists"
+            message="Go back and dismiss this report instead."
+          />
+        ) : (
+          <View style={styles.card}>
+            <Text style={styles.label}>Select Action</Text>
 
-          <Text style={styles.hint}>
-            {reason.trim().length}/500 characters
-          </Text>
+            <View style={styles.options}>
+              {(['warn', 'escalate'] as const).map((item) => (
+                <Pressable
+                  key={item}
+                  style={[styles.option, decision === item && styles.selected]}
+                  onPress={() => {
+                    setDecision(item);
+                    setSubmitError('');
+                  }}
+                  disabled={isSubmitting}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: decision === item }}
+                  accessibilityLabel={
+                    item === 'warn' ? 'Warn user' : 'Escalate to admin'
+                  }
+                >
+                  <Text
+                    style={[
+                      styles.optionText,
+                      decision === item && styles.selectedText,
+                    ]}
+                  >
+                    {item === 'warn' ? 'Warn User' : 'Escalate to Admin'}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
 
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+            <Text style={styles.hint}>
+              {decision === 'warn'
+                ? 'Record a formal warning for the reported user (or post owner).'
+                : 'Flag this report for review by an administrator.'}
+            </Text>
 
-          <Pressable
-            style={styles.submit}
-            onPress={handleSubmit}
-          >
-            <Text style={styles.submitText}>Confirm Action</Text>
-          </Pressable>
-        </View>
-      )}
-    </ScrollView>
+            <Text style={styles.label}>Action Reason</Text>
+
+            <TextInput
+              style={styles.input}
+              multiline
+              maxLength={500}
+              textAlignVertical="top"
+              placeholder="Explain the moderation decision"
+              placeholderTextColor={Colors.textTertiary}
+              value={note}
+              onChangeText={(value) => {
+                setNote(value);
+                setValidationError('');
+                setSubmitError('');
+              }}
+              editable={!isSubmitting}
+              accessibilityLabel="Action reason"
+            />
+
+            <Text style={styles.counter}>
+              {note.trim().length}/500 characters (min 10)
+            </Text>
+
+            {validationError ? (
+              <Text style={styles.error} accessibilityLiveRegion="polite">
+                {validationError}
+              </Text>
+            ) : null}
+
+            {submitError ? (
+              <Text style={styles.error} accessibilityLiveRegion="polite">
+                {submitError}
+              </Text>
+            ) : null}
+
+            <Pressable
+              style={({ pressed }) => [
+                styles.submit,
+                isSubmitting && styles.disabled,
+                pressed && !isSubmitting && styles.pressed,
+              ]}
+              onPress={handleSubmit}
+              disabled={isSubmitting}
+              accessibilityRole="button"
+              accessibilityLabel="Confirm moderation action"
+            >
+              {isSubmitting ? (
+                <ActivityIndicator color={Colors.textInverse} />
+              ) : (
+                <Text style={styles.submitText}>Confirm Action</Text>
+              )}
+            </Pressable>
+          </View>
+        )}
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#F7F8FC" },
-  content: { padding: 20, paddingBottom: 40 },
-  title: { fontSize: 25, fontWeight: "700", color: "#111827" },
-  subtitle: { color: "#6B7280", marginTop: 8, marginBottom: 22 },
-  card: { backgroundColor: "#FFFFFF", borderRadius: 16, padding: 20 },
-  label: {
-    color: "#111827",
-    fontSize: 16,
-    fontWeight: "600",
-    marginBottom: 12,
+  flex: { flex: 1 },
+  screen: { flex: 1, backgroundColor: Colors.background },
+  content: { padding: Spacing.lg, paddingBottom: Spacing['4xl'] },
+  emptyWrap: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    padding: Spacing.lg,
+    justifyContent: 'center',
   },
-  options: { flexDirection: "row", gap: 10 },
+  title: {
+    fontSize: 25,
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
+  },
+  subtitle: {
+    color: Colors.textSecondary,
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.xl,
+  },
+  card: {
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    padding: Spacing.lg,
+    ...Shadow.sm,
+  },
+  label: {
+    color: Colors.textPrimary,
+    fontSize: Typography.lg,
+    fontWeight: Typography.semiBold,
+    marginBottom: Spacing.md,
+  },
+  options: { flexDirection: 'row', gap: 10 },
   option: {
     flex: 1,
     borderWidth: 1,
-    borderColor: "#DCE1E8",
-    borderRadius: 12,
-    padding: 14,
-    alignItems: "center",
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    minHeight: TouchTarget + 4,
+    paddingHorizontal: Spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   selected: {
-    backgroundColor: "#0D9488",
-    borderColor: "#0D9488",
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
   },
-  optionText: { color: "#374151", fontSize: 13, fontWeight: "600" },
-  selectedText: { color: "#FFFFFF" },
+  optionText: {
+    color: Colors.textSecondary,
+    fontSize: 13,
+    fontWeight: Typography.semiBold,
+    textAlign: 'center',
+  },
+  selectedText: { color: Colors.textInverse },
   hint: {
     fontSize: 13,
-    color: "#6B7280",
-    marginTop: 14,
-    marginBottom: 20,
+    color: Colors.textSecondary,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.lg,
+    lineHeight: 19,
   },
   input: {
     borderWidth: 1,
-    borderColor: "#DCE1E8",
-    borderRadius: 12,
-    padding: 14,
+    borderColor: Colors.border,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
     minHeight: 110,
-    color: "#111827",
+    color: Colors.textPrimary,
+    fontSize: Typography.base,
   },
-  error: { color: "#DC2626", marginTop: 12 },
+  counter: {
+    fontSize: Typography.sm,
+    color: Colors.textTertiary,
+    marginTop: Spacing.sm,
+  },
+  error: {
+    color: Colors.error,
+    marginTop: Spacing.sm,
+    fontSize: Typography.base,
+  },
   submit: {
-    backgroundColor: "#0D9488",
-    padding: 17,
-    borderRadius: 12,
-    alignItems: "center",
-    marginTop: 12,
+    backgroundColor: Colors.primary,
+    minHeight: TouchTarget + 6,
+    borderRadius: Radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: Spacing.lg,
   },
-  submitText: { color: "#FFFFFF", fontWeight: "700" },
+  submitText: {
+    color: Colors.textInverse,
+    fontWeight: Typography.bold,
+    fontSize: Typography.md,
+  },
+  disabled: { opacity: 0.6 },
+  pressed: { opacity: 0.8 },
 });

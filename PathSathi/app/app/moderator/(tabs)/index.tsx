@@ -1,22 +1,23 @@
-
-import Ionicons from "@expo/vector-icons/Ionicons";
-import { useRouter } from "expo-router";
+import { LoadingState, ErrorState } from '@/components/moderator/feedback';
+import { Colors, Radius, Shadow, Spacing, Typography } from '@/constants/theme';
+import { useDemoAuth } from '@/context/demo-auth';
+import { useModeration } from '@/context/moderation';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback } from 'react';
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
   View,
-} from "react-native";
-
-import { useDemoAuth } from "@/context/demo-auth";
-import { useModeration } from "@/context/moderation";
-import { useReports } from "@/context/reports";
+} from 'react-native';
 
 type StatCard = {
   label: string;
   value: number;
-  icon: React.ComponentProps<typeof Ionicons>["name"];
+  icon: React.ComponentProps<typeof Ionicons>['name'];
   iconColor: string;
   iconBackground: string;
   onPress: () => void;
@@ -24,97 +25,104 @@ type StatCard = {
 
 export default function ModeratorDashboard() {
   const router = useRouter();
-
   const { currentUser } = useDemoAuth();
-  const { tutors, history } = useModeration();
-  const { reports, reportHistory } = useReports();
+  const {
+    dashboard,
+    dashboardStatus,
+    dashboardError,
+    dashboardRefreshing,
+    refreshDashboard,
+  } = useModeration();
 
-  const pendingCount = tutors.filter(
-    (tutor) => tutor.status === "Pending"
-  ).length;
+  useFocusEffect(
+    useCallback(() => {
+      void refreshDashboard();
+    }, [refreshDashboard]),
+  );
 
-  const approvedCount = tutors.filter(
-    (tutor) => tutor.status === "Approved"
-  ).length;
+  if (dashboardStatus === 'loading' && !dashboard) {
+    return <LoadingState message="Loading dashboard..." />;
+  }
 
-  const openReports = reports.filter(
-    (report) => report.status === "Open"
-  ).length;
+  if (dashboardStatus === 'error' && !dashboard) {
+    return (
+      <ErrorState
+        title="Could not load dashboard"
+        message={dashboardError ?? 'Please check your connection and try again.'}
+        onRetry={() => void refreshDashboard()}
+      />
+    );
+  }
 
-  const processedReports = reports.filter(
-    (report) => report.status !== "Open"
-  ).length;
-
-  const escalatedCount = reports.filter(
-    (report) => report.status === "Escalated"
-  ).length;
-
-  const totalActions =
-    history.length + reportHistory.length;
+  const stats = dashboard ?? {
+    pendingVerifications: 0,
+    approvedTutors: 0,
+    openReports: 0,
+    processedReports: 0,
+    escalatedCases: 0,
+    actionsRecorded: 0,
+  };
 
   const cards: StatCard[] = [
     {
-      label: "Pending Verifications",
-      value: pendingCount,
-      icon: "shield-checkmark-outline",
-      iconColor: "#0D9488",
-      iconBackground: "#F0FDFA",
-      onPress: () =>
-        router.navigate("/moderator/verify"),
+      label: 'Pending Verifications',
+      value: stats.pendingVerifications,
+      icon: 'shield-checkmark-outline',
+      iconColor: Colors.primary,
+      iconBackground: Colors.primarySurface,
+      onPress: () => router.navigate('/moderator/verify'),
     },
     {
-      label: "Open Reports",
-      value: openReports,
-      icon: "flag-outline",
-      iconColor: "#2563EB",
-      iconBackground: "#EFF6FF",
+      label: 'Open Reports',
+      value: stats.openReports,
+      icon: 'flag-outline',
+      iconColor: Colors.primaryDark,
+      iconBackground: Colors.primarySurface,
       onPress: () =>
         router.navigate({
-          pathname: "/moderator/reports",
-          params: { filter: "Open" },
+          pathname: '/moderator/reports',
+          params: { filter: 'Open' },
         }),
     },
     {
-      label: "Approved Tutors",
-      value: approvedCount,
-      icon: "checkmark-circle-outline",
-      iconColor: "#059669",
-      iconBackground: "#ECFDF5",
-      onPress: () =>
-        router.navigate("/moderator/history"),
+      label: 'Approved Tutors',
+      value: stats.approvedTutors,
+      icon: 'checkmark-circle-outline',
+      iconColor: Colors.accepted,
+      iconBackground: Colors.acceptedSurface,
+      onPress: () => router.navigate('/moderator/history'),
     },
     {
-      label: "Processed Reports",
-      value: processedReports,
-      icon: "document-text-outline",
-      iconColor: "#D97706",
-      iconBackground: "#FFFBEB",
+      label: 'Processed Reports',
+      value: stats.processedReports,
+      icon: 'document-text-outline',
+      iconColor: Colors.warning,
+      iconBackground: Colors.warningSurface,
       onPress: () =>
         router.navigate({
-          pathname: "/moderator/reports",
-          params: { filter: "Processed" },
+          pathname: '/moderator/reports',
+          params: { filter: 'Processed' },
         }),
     },
     {
-      label: "Escalated Cases",
-      value: escalatedCount,
-      icon: "arrow-up-circle-outline",
-      iconColor: "#9333EA",
-      iconBackground: "#F5F3FF",
+      label: 'Escalated Cases',
+      value: stats.escalatedCases,
+      icon: 'arrow-up-circle-outline',
+      iconColor: Colors.error,
+      iconBackground: Colors.errorSurface,
       onPress: () =>
         router.navigate({
-          pathname: "/moderator/reports",
-          params: { filter: "Escalated" },
+          pathname: '/moderator/reports',
+          params: { filter: 'Escalated' },
         }),
     },
     {
-      label: "Actions Recorded",
-      value: totalActions,
-      icon: "time-outline",
-      iconColor: "#0891B2",
-      iconBackground: "#ECFEFF",
-      onPress: () =>
-        router.navigate("/moderator/history"),
+      label: 'Actions Recorded',
+      value: stats.actionsRecorded,
+      icon: 'time-outline',
+      iconColor: Colors.primary,
+      iconBackground: Colors.primarySurface,
+      onPress: () => router.navigate('/moderator/history'),
     },
   ];
 
@@ -123,25 +131,37 @@ export default function ModeratorDashboard() {
       style={styles.screen}
       contentContainerStyle={styles.content}
       showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl
+          refreshing={dashboardRefreshing}
+          onRefresh={() => void refreshDashboard()}
+          tintColor={Colors.primary}
+          colors={[Colors.primary]}
+        />
+      }
     >
       <View style={styles.wrapper}>
         <View style={styles.welcomeSection}>
-          <Text style={styles.welcomeText}>
-            Welcome,
-          </Text>
-
+          <Text style={styles.welcomeText}>Welcome,</Text>
           <Text style={styles.userName}>
-            {currentUser?.fullName ?? "Moderator"}
+            {currentUser?.fullName ?? 'Moderator'}
           </Text>
-
-          <Text style={styles.heading}>
-            Moderator Dashboard
-          </Text>
-
-          <Text style={styles.subtitle}>
-            Platform Overview
-          </Text>
+          <Text style={styles.heading}>Moderator Dashboard</Text>
+          <Text style={styles.subtitle}>Platform Overview</Text>
         </View>
+
+        {dashboardError && (
+          <View style={styles.bannerError} accessibilityLiveRegion="polite">
+            <Text style={styles.bannerErrorText}>{dashboardError}</Text>
+            <Pressable
+              onPress={() => void refreshDashboard()}
+              accessibilityRole="button"
+              accessibilityLabel="Retry refreshing dashboard"
+            >
+              <Text style={styles.bannerRetryText}>Retry</Text>
+            </Pressable>
+          </View>
+        )}
 
         <View style={styles.grid}>
           {cards.map((card) => (
@@ -153,38 +173,24 @@ export default function ModeratorDashboard() {
               ]}
               onPress={card.onPress}
               accessibilityRole="button"
-              accessibilityLabel={
-                `${card.value} ${card.label}`
-              }
+              accessibilityLabel={`${card.value} ${card.label}`}
             >
               <View
                 style={[
                   styles.iconContainer,
-                  {
-                    backgroundColor:
-                      card.iconBackground,
-                  },
+                  { backgroundColor: card.iconBackground },
                 ]}
               >
-                <Ionicons
-                  name={card.icon}
-                  size={28}
-                  color={card.iconColor}
-                />
+                <Ionicons name={card.icon} size={28} color={card.iconColor} />
               </View>
 
-              <Text style={styles.cardValue}>
-                {card.value}
-              </Text>
-
-              <Text style={styles.cardLabel}>
-                {card.label}
-              </Text>
+              <Text style={styles.cardValue}>{card.value}</Text>
+              <Text style={styles.cardLabel}>{card.label}</Text>
 
               <Ionicons
                 name="chevron-forward"
                 size={16}
-                color="#A4ADBB"
+                color={Colors.textTertiary}
                 style={styles.cardArrow}
               />
             </Pressable>
@@ -198,94 +204,110 @@ export default function ModeratorDashboard() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#F7F8FC",
+    backgroundColor: Colors.background,
   },
   content: {
     flexGrow: 1,
-    justifyContent: "center",
-    paddingHorizontal: 18,
-    paddingVertical: 26,
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.xl,
   },
   wrapper: {
-    width: "100%",
+    width: '100%',
     maxWidth: 620,
-    alignSelf: "center",
+    alignSelf: 'center',
   },
   welcomeSection: {
-    alignItems: "center",
-    marginBottom: 25,
+    alignItems: 'center',
+    marginBottom: Spacing.xl,
   },
   welcomeText: {
-    fontSize: 16,
-    color: "#59677A",
+    fontSize: Typography.lg,
+    color: Colors.textSecondary,
   },
   userName: {
     fontSize: 26,
-    fontWeight: "700",
-    color: "#111827",
-    marginTop: 4,
-    textAlign: "center",
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
+    marginTop: Spacing.xs,
+    textAlign: 'center',
   },
   heading: {
     fontSize: 22,
-    fontWeight: "700",
-    color: "#111827",
-    marginTop: 20,
-    textAlign: "center",
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
+    marginTop: Spacing.lg,
+    textAlign: 'center',
   },
   subtitle: {
-    fontSize: 14,
-    color: "#64748B",
-    marginTop: 7,
+    fontSize: Typography.base,
+    color: Colors.textSecondary,
+    marginTop: 6,
+  },
+  bannerError: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.md,
+    backgroundColor: Colors.errorSurface,
+    borderWidth: 1,
+    borderColor: Colors.rejectedBorder,
+    borderRadius: Radius.lg,
+    paddingHorizontal: Spacing.base,
+    paddingVertical: Spacing.md,
+    marginBottom: Spacing.base,
+  },
+  bannerErrorText: {
+    flex: 1,
+    fontSize: Typography.sm,
+    color: Colors.error,
+  },
+  bannerRetryText: {
+    fontSize: Typography.sm,
+    fontWeight: Typography.bold,
+    color: Colors.primary,
   },
   grid: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
     rowGap: 14,
   },
   card: {
-    width: "48.2%",
+    width: '48.2%',
     minHeight: 165,
-    borderRadius: 20,
-    backgroundColor: "#FFFFFF",
+    borderRadius: Radius.xl,
+    backgroundColor: Colors.surface,
     borderWidth: 1,
-    borderColor: "#DFE5EC",
-    padding: 16,
-    shadowColor: "#101828",
-    shadowOffset: {
-      width: 0,
-      height: 2,
-    },
-    shadowOpacity: 0.05,
-    shadowRadius: 4,
-    elevation: 2,
+    borderColor: Colors.border,
+    padding: Spacing.base,
+    ...Shadow.sm,
   },
   pressed: {
-    opacity: 0.75,
+    opacity: 0.78,
   },
   iconContainer: {
     width: 50,
     height: 50,
     borderRadius: 14,
-    alignItems: "center",
-    justifyContent: "center",
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   cardValue: {
     fontSize: 34,
-    fontWeight: "700",
-    color: "#111827",
-    marginTop: 16,
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
+    marginTop: Spacing.base,
   },
   cardLabel: {
     fontSize: 13,
-    color: "#536073",
+    color: Colors.textSecondary,
     lineHeight: 18,
-    marginTop: 4,
+    marginTop: Spacing.xs,
     paddingRight: 10,
   },
   cardArrow: {
-    position: "absolute",
+    position: 'absolute',
     bottom: 13,
     right: 12,
   },

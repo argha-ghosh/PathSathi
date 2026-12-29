@@ -1,19 +1,14 @@
-
-import { useDemoAuth } from "@/context/demo-auth";
-import Ionicons from "@expo/vector-icons/Ionicons";
-import {
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
-} from "react-native";
+import { Colors, Radius, Spacing, Typography } from '@/constants/theme';
+import { useDemoAuth } from '@/context/demo-auth';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 export default function ModeratorAccountScreen() {
   const { currentUser } = useDemoAuth();
 
-  const name = currentUser?.fullName ?? "Moderator";
-  const email = currentUser?.email ?? "Not available";
-  const role = currentUser?.role ?? "Moderator";
+  const name = currentUser?.fullName ?? 'Moderator';
+  const email = currentUser?.email ?? 'Not available';
+  const role = currentUser?.role ?? 'Moderator';
 
   return (
     <ScrollView
@@ -21,9 +16,7 @@ export default function ModeratorAccountScreen() {
       contentContainerStyle={styles.content}
     >
       <Text style={styles.title}>My Account</Text>
-      <Text style={styles.subtitle}>
-        Your profile information
-      </Text>
+      <Text style={styles.subtitle}>Your profile information</Text>
 
       <View style={styles.profileCard}>
         <View style={styles.avatar}>
@@ -38,41 +31,24 @@ export default function ModeratorAccountScreen() {
           <Ionicons
             name="shield-checkmark-outline"
             size={17}
-            color="#0D9488"
+            color={Colors.primary}
           />
           <Text style={styles.roleText}>{role}</Text>
         </View>
       </View>
 
       <View style={styles.detailsCard}>
-        <DetailItem
-          icon="person-outline"
-          label="Full Name"
-          value={name}
-        />
-
+        <DetailItem icon="person-outline" label="Full Name" value={name} />
         <View style={styles.divider} />
-
-        <DetailItem
-          icon="mail-outline"
-          label="Email Address"
-          value={email}
-        />
-
+        <DetailItem icon="mail-outline" label="Email Address" value={email} />
         <View style={styles.divider} />
-
-        <DetailItem
-          icon="shield-outline"
-          label="Account Role"
-          value={role}
-        />
+        <DetailItem icon="shield-outline" label="Account Role" value={role} />
       </View>
     </ScrollView>
   );
 }
 
-type IconName =
-  React.ComponentProps<typeof Ionicons>["name"];
+type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
 function DetailItem({
   icon,
@@ -85,12 +61,7 @@ function DetailItem({
 }) {
   return (
     <View style={styles.detailRow}>
-      <Ionicons
-        name={icon}
-        size={22}
-        color="#64748B"
-      />
-
+      <Ionicons name={icon} size={22} color={Colors.textSecondary} />
       <View style={styles.detailText}>
         <Text style={styles.detailLabel}>{label}</Text>
         <Text style={styles.detailValue}>{value}</Text>
@@ -102,93 +73,93 @@ function DetailItem({
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: "#F7F8FC",
+    backgroundColor: Colors.background,
   },
   content: {
-    padding: 20,
-    paddingTop: 32,
-    paddingBottom: 40,
+    padding: Spacing.lg,
+    paddingTop: Spacing['2xl'],
+    paddingBottom: Spacing['3xl'],
   },
   title: {
-    fontSize: 27,
-    fontWeight: "700",
-    color: "#111827",
+    fontSize: Typography['4xl'],
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
   },
   subtitle: {
-    color: "#6B7280",
-    marginTop: 8,
-    marginBottom: 24,
+    color: Colors.textSecondary,
+    marginTop: Spacing.sm,
+    marginBottom: Spacing.xl,
   },
   profileCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: Colors.surface,
     padding: 26,
-    borderRadius: 20,
+    borderRadius: Radius.xl,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
-    alignItems: "center",
+    borderColor: Colors.border,
+    alignItems: 'center',
     marginBottom: 18,
   },
   avatar: {
     width: 85,
     height: 85,
     borderRadius: 26,
-    backgroundColor: "#F0FDFA",
-    alignItems: "center",
-    justifyContent: "center",
+    backgroundColor: Colors.primarySurface,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   avatarText: {
     fontSize: 38,
-    fontWeight: "700",
-    color: "#0D9488",
+    fontWeight: Typography.bold,
+    color: Colors.primary,
   },
   name: {
     fontSize: 23,
-    fontWeight: "700",
-    color: "#111827",
-    marginTop: 16,
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
+    marginTop: Spacing.base,
   },
   roleBadge: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 7,
-    backgroundColor: "#F0FDFA",
+    backgroundColor: Colors.primarySurface,
     paddingHorizontal: 15,
     paddingVertical: 9,
-    borderRadius: 20,
-    marginTop: 12,
+    borderRadius: Radius.full,
+    marginTop: Spacing.md,
   },
   roleText: {
-    fontWeight: "600",
-    color: "#0D9488",
+    fontWeight: Typography.semiBold,
+    color: Colors.primary,
   },
   detailsCard: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 20,
+    backgroundColor: Colors.surface,
+    borderRadius: Radius.xl,
     paddingHorizontal: 18,
     borderWidth: 1,
-    borderColor: "#E5E7EB",
+    borderColor: Colors.border,
   },
   detailRow: {
-    flexDirection: "row",
-    alignItems: "center",
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 15,
-    paddingVertical: 20,
+    paddingVertical: Spacing.lg,
   },
   detailText: {
     flex: 1,
   },
   detailLabel: {
-    color: "#64748B",
+    color: Colors.textSecondary,
     fontSize: 13,
   },
   detailValue: {
-    color: "#111827",
-    fontSize: 16,
-    fontWeight: "600",
+    color: Colors.textPrimary,
+    fontSize: Typography.lg,
+    fontWeight: Typography.semiBold,
     marginTop: 5,
   },
   divider: {
     height: 1,
-    backgroundColor: "#E5E7EB",
+    backgroundColor: Colors.divider,
   },
 });

@@ -1,30 +1,130 @@
-
-import { useReports } from "@/context/reports";
-import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
 import {
-    Pressable,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
-} from "react-native";
+  confirmAction,
+  EmptyState,
+  ErrorState,
+  formatDateTime,
+  formatStatusLabel,
+  LoadingState,
+} from '@/components/moderator/feedback';
+import { Colors, Radius, Shadow, Spacing, TouchTarget, Typography } from '@/constants/theme';
+import { useModeration } from '@/context/moderation';
+import { useReports } from '@/context/reports';
+import { ApiError } from '@/services/api';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useState } from 'react';
+import {
+  ActivityIndicator,
+  Alert,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 export default function ReportDetailsScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { reports, resolveReport } = useReports();
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  const { reports, status, error, submittingId, refreshReports, resolveReport } =
+    useReports();
+  const { refreshDashboard } = useModeration();
+  const [submitError, setSubmitError] = useState('');
 
   const report = reports.find((item) => item.id === id);
+  const isSubmitting = Boolean(id && submittingId === id);
 
-  if (!report) {
-    return <Text>Report not found.</Text>;
+  if (status === 'loading' && !report) {
+    return <LoadingState message="Loading report details..." />;
   }
 
-  const finish = (decision: "Dismissed" | "Removed") => {
-    resolveReport(report.id, decision);
-    router.replace("/moderator/reports");
+  if (status === 'error' && !report) {
+    return (
+      <ErrorState
+        title="Could not load report"
+        message={error ?? 'Please try again.'}
+        onRetry={() => void refreshReports()}
+      />
+    );
+  }
+
+  if (!report) {
+    return (
+      <View style={styles.emptyWrap}>
+        <EmptyState
+          icon="flag-outline"
+          title="Report not found"
+          message="This report could not be found in the current queue."
+        />
+        <Pressable
+          style={styles.backButton}
+          onPress={() => router.back()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back to reports"
+        >
+          <Text style={styles.backButtonText}>Back to Reports</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  const canRemovePost =
+    report.targetType === 'post' &&
+    !report.targetMissing &&
+    report.postStatus !== 'removed';
+
+  const runAction = async (action: 'dismiss' | 'remove') => {
+    setSubmitError('');
+    try {
+      await resolveReport(
+        report.id,
+        action,
+        action === 'dismiss'
+          ? 'Dismissed after moderator review.'
+          : 'Removed reported tuition post.',
+      );
+      void refreshDashboard();
+      if (Platform.OS !== 'web') {
+        Alert.alert(
+          action === 'dismiss' ? 'Report Dismissed' : 'Post Removed',
+          action === 'dismiss'
+            ? 'This report has been marked as dismissed.'
+            : 'The reported tuition post has been removed and the report marked as actioned.',
+        );
+      }
+      router.replace('/moderator/reports');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to update report.';
+      setSubmitError(msg);
+      if (err instanceof ApiError && err.status === 409) {
+        void refreshReports();
+      }
+    }
+  };
+
+  const handleDismiss = () => {
+    if (isSubmitting) return;
+    confirmAction({
+      title: 'Dismiss Report',
+      message: 'Mark this report as dismissed without taking action on the user or post?',
+      confirmText: 'Dismiss',
+      onConfirm: () => {
+        void runAction('dismiss');
+      },
+    });
+  };
+
+  const handleRemove = () => {
+    if (isSubmitting) return;
+    confirmAction({
+      title: 'Remove Reported Post',
+      message: `Remove "${report.postTitle ?? 'this post'}" from public listings? This cannot be undone from the moderator screen.`,
+      confirmText: 'Remove Post',
+      destructive: true,
+      onConfirm: () => {
+        void runAction('remove');
+      },
+    });
   };
 
   return (
@@ -33,137 +133,298 @@ export default function ReportDetailsScreen() {
       contentContainerStyle={styles.content}
     >
       <View style={styles.card}>
-        <Text style={styles.title}>{report.title}</Text>
-        <Text style={styles.info}>Report ID: {report.id}</Text>
-        <Text style={styles.info}>Category: {report.category}</Text>
-        <Text style={styles.info}>
-          Reported User: {report.reportedUser}
-        </Text>
-        <Text style={styles.info}>
-          Reported By: {report.reporter}
-        </Text>
-        <Text style={styles.info}>Status: {report.status}</Text>
+        <Text style={styles.title}>{report.reason}</Text>
+        <DetailRow
+          label="Target Type"
+          value={report.targetType === 'post' ? 'Tuition Post' : 'User Account'}
+        />
+        <DetailRow label="Reported By" value={report.reporterName} />
+        <DetailRow label="Status" value={formatStatusLabel(report.status)} />
+        <DetailRow label="Submitted" value={formatDateTime(report.createdAt)} />
+        {report.targetType === 'post' ? (
+          <>
+            <DetailRow
+              label="Post Title"
+              value={report.targetMissing ? 'Deleted post' : report.postTitle ?? 'Untitled'}
+            />
+            <DetailRow
+              label="Post Owner"
+              value={report.targetUserName ?? 'Unknown user'}
+            />
+            {report.postStatus ? (
+              <DetailRow
+                label="Post Status"
+                value={formatStatusLabel(report.postStatus)}
+              />
+            ) : null}
+          </>
+        ) : (
+          <>
+            <DetailRow
+              label="Reported User"
+              value={report.targetMissing ? 'Deleted user' : report.targetUserName ?? 'Unknown user'}
+            />
+            {report.targetUserRole ? (
+              <DetailRow
+                label="User Role"
+                value={formatStatusLabel(report.targetUserRole)}
+              />
+            ) : null}
+          </>
+        )}
       </View>
+
+      {report.targetMissing && (
+        <View style={styles.warningBanner} accessibilityLiveRegion="polite">
+          <Text style={styles.warningTitle}>Target no longer exists</Text>
+          <Text style={styles.warningText}>
+            The reported {report.targetType} has been deleted. You can safely dismiss this report.
+          </Text>
+        </View>
+      )}
 
       <View style={styles.card}>
-        <Text style={styles.heading}>Reported Content</Text>
-        <Text style={styles.info}>{report.content}</Text>
-
-        <Text style={[styles.heading, { marginTop: 20 }]}>
-          Reason for Report
+        <Text style={styles.heading}>Report Details</Text>
+        <Text style={styles.bodyText}>
+          {report.details || 'No additional details provided.'}
         </Text>
-        <Text style={styles.info}>{report.reason}</Text>
+
+        {report.targetType === 'post' && !report.targetMissing && (
+          <>
+            <Text style={[styles.heading, styles.spaced]}>Post Content</Text>
+            <Text style={styles.bodyText}>
+              {report.postDetails || 'No description provided.'}
+            </Text>
+          </>
+        )}
       </View>
 
-      {report.status === "Open" ? (
+      {submitError ? (
+        <View style={styles.errorBanner} accessibilityLiveRegion="polite">
+          <Text style={styles.errorBannerText}>{submitError}</Text>
+        </View>
+      ) : null}
+
+      {report.status === 'open' ? (
         <>
-          <Pressable
-            style={styles.primaryButton}
-            onPress={() =>
-              router.push({
-                pathname: "/moderator/reports/[id]/action",
-                params: { id: report.id },
-              })
-            }
-          >
-            <Text style={styles.whiteText}>Warn or Escalate</Text>
-          </Pressable>
+          {!report.targetMissing && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.primaryButton,
+                isSubmitting && styles.disabled,
+                pressed && !isSubmitting && styles.pressed,
+              ]}
+              onPress={() =>
+                router.push({
+                  pathname: '/moderator/reports/[id]/action',
+                  params: { id: report.id },
+                })
+              }
+              disabled={isSubmitting}
+              accessibilityRole="button"
+              accessibilityLabel="Warn user or escalate report"
+            >
+              <Text style={styles.whiteText}>Warn or Escalate</Text>
+            </Pressable>
+          )}
 
           <Pressable
-            style={styles.outlineButton}
-            onPress={() => finish("Dismissed")}
+            style={({ pressed }) => [
+              styles.outlineButton,
+              isSubmitting && styles.disabled,
+              pressed && !isSubmitting && styles.pressed,
+            ]}
+            onPress={handleDismiss}
+            disabled={isSubmitting}
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss report"
           >
-            <Text style={styles.outlineText}>Dismiss Report</Text>
+            {isSubmitting ? (
+              <ActivityIndicator color={Colors.primary} />
+            ) : (
+              <Text style={styles.outlineText}>Dismiss Report</Text>
+            )}
           </Pressable>
 
-          <Pressable
-            style={styles.dangerOutline}
-            onPress={() => setConfirmRemove(true)}
-          >
-            <Text style={styles.dangerText}>
-              Remove Reported Content
-            </Text>
-          </Pressable>
-
-          {confirmRemove && (
-            <View style={styles.card}>
-              <Text style={styles.heading}>Confirm Removal</Text>
-              <Text style={styles.info}>
-                This will mark the reported content as removed in
-                the demo moderation records.
-              </Text>
-
-              <Pressable
-                style={styles.dangerButton}
-                onPress={() => finish("Removed")}
-              >
-                <Text style={styles.whiteText}>Confirm Remove</Text>
-              </Pressable>
-
-              <Pressable onPress={() => setConfirmRemove(false)}>
-                <Text style={styles.cancel}>Cancel</Text>
-              </Pressable>
-            </View>
+          {canRemovePost && (
+            <Pressable
+              style={({ pressed }) => [
+                styles.dangerOutline,
+                isSubmitting && styles.disabled,
+                pressed && !isSubmitting && styles.pressed,
+              ]}
+              onPress={handleRemove}
+              disabled={isSubmitting}
+              accessibilityRole="button"
+              accessibilityLabel="Remove reported tuition post"
+            >
+              <Text style={styles.dangerText}>Remove Reported Post</Text>
+            </Pressable>
           )}
         </>
       ) : (
-        <Text style={styles.info}>
-          This report has already been processed.
+        <Text style={styles.processedText}>
+          This report has already been processed ({formatStatusLabel(report.status)}).
         </Text>
       )}
     </ScrollView>
   );
 }
 
+function DetailRow({ label, value }: { label: string; value: string }) {
+  return (
+    <View style={styles.row}>
+      <Text style={styles.rowLabel}>{label}</Text>
+      <Text style={styles.rowValue}>{value}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "#F7F8FC" },
-  content: { padding: 20, paddingBottom: 40 },
-  card: {
-    backgroundColor: "#FFFFFF",
-    padding: 20,
-    borderRadius: 16,
-    marginBottom: 18,
+  screen: { flex: 1, backgroundColor: Colors.background },
+  content: { padding: Spacing.lg, paddingBottom: Spacing['3xl'] },
+  emptyWrap: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    padding: Spacing.lg,
+    justifyContent: 'center',
   },
-  title: { fontSize: 23, fontWeight: "700", color: "#111827" },
-  heading: { fontSize: 17, fontWeight: "700", color: "#111827" },
-  info: { color: "#4B5563", marginTop: 12, lineHeight: 22 },
+  backButton: {
+    marginTop: Spacing.lg,
+    alignSelf: 'center',
+    backgroundColor: Colors.primary,
+    paddingHorizontal: Spacing.xl,
+    minHeight: TouchTarget,
+    borderRadius: Radius.lg,
+    justifyContent: 'center',
+  },
+  backButtonText: {
+    color: Colors.textInverse,
+    fontWeight: Typography.bold,
+  },
+  card: {
+    backgroundColor: Colors.surface,
+    padding: Spacing.lg,
+    borderRadius: Radius.xl,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    marginBottom: Spacing.lg,
+    ...Shadow.sm,
+  },
+  title: {
+    fontSize: 22,
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
+    marginBottom: Spacing.md,
+  },
+  heading: {
+    fontSize: Typography.lg,
+    fontWeight: Typography.bold,
+    color: Colors.textPrimary,
+  },
+  spaced: {
+    marginTop: Spacing.lg,
+  },
+  row: {
+    paddingVertical: Spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: Colors.divider,
+  },
+  rowLabel: {
+    fontSize: Typography.sm,
+    color: Colors.textTertiary,
+    fontWeight: Typography.semiBold,
+  },
+  rowValue: {
+    fontSize: Typography.md,
+    color: Colors.textPrimary,
+    marginTop: 2,
+  },
+  bodyText: {
+    color: Colors.textSecondary,
+    marginTop: Spacing.sm,
+    lineHeight: 22,
+    fontSize: Typography.base,
+  },
+  warningBanner: {
+    backgroundColor: Colors.warningSurface,
+    borderWidth: 1,
+    borderColor: Colors.pendingBorder,
+    borderRadius: Radius.lg,
+    padding: Spacing.base,
+    marginBottom: Spacing.lg,
+  },
+  warningTitle: {
+    color: Colors.warning,
+    fontWeight: Typography.bold,
+    fontSize: Typography.base,
+  },
+  warningText: {
+    color: Colors.textSecondary,
+    fontSize: Typography.sm,
+    marginTop: Spacing.xs,
+    lineHeight: 19,
+  },
+  errorBanner: {
+    backgroundColor: Colors.errorSurface,
+    borderWidth: 1,
+    borderColor: Colors.rejectedBorder,
+    borderRadius: Radius.lg,
+    padding: Spacing.md,
+    marginBottom: Spacing.base,
+  },
+  errorBannerText: {
+    color: Colors.error,
+    fontSize: Typography.base,
+  },
   primaryButton: {
-    backgroundColor: "#0D9488",
-    padding: 17,
-    borderRadius: 12,
-    alignItems: "center",
-    marginBottom: 12,
+    backgroundColor: Colors.primary,
+    minHeight: TouchTarget + 6,
+    borderRadius: Radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.md,
   },
   outlineButton: {
-    borderColor: "#0D9488",
+    borderColor: Colors.primary,
     borderWidth: 1,
-    padding: 17,
-    borderRadius: 12,
-    alignItems: "center",
-    marginBottom: 12,
+    backgroundColor: Colors.surface,
+    minHeight: TouchTarget + 6,
+    borderRadius: Radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.md,
   },
-  outlineText: { color: "#0D9488", fontWeight: "700" },
+  outlineText: {
+    color: Colors.primary,
+    fontWeight: Typography.bold,
+    fontSize: Typography.md,
+  },
   dangerOutline: {
-    borderColor: "#DC2626",
+    borderColor: Colors.error,
     borderWidth: 1,
-    padding: 17,
-    borderRadius: 12,
-    alignItems: "center",
-    marginBottom: 18,
+    backgroundColor: Colors.surface,
+    minHeight: TouchTarget + 6,
+    borderRadius: Radius.lg,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: Spacing.lg,
   },
-  dangerText: { color: "#DC2626", fontWeight: "700" },
-  dangerButton: {
-    backgroundColor: "#DC2626",
-    padding: 16,
-    borderRadius: 12,
-    alignItems: "center",
-    marginTop: 20,
+  dangerText: {
+    color: Colors.error,
+    fontWeight: Typography.bold,
+    fontSize: Typography.md,
   },
-  whiteText: { color: "#FFFFFF", fontWeight: "700" },
-  cancel: {
-    textAlign: "center",
-    marginTop: 20,
-    color: "#6B7280",
-    fontWeight: "600",
+  whiteText: {
+    color: Colors.textInverse,
+    fontWeight: Typography.bold,
+    fontSize: Typography.md,
   },
+  processedText: {
+    color: Colors.textSecondary,
+    textAlign: 'center',
+    fontSize: Typography.base,
+  },
+  disabled: { opacity: 0.6 },
+  pressed: { opacity: 0.8 },
 });

@@ -1,111 +1,162 @@
+// context/reports.tsx
+// Global state for Moderator reports queue.
+// Powered by useReducer + real API calls via services/moderationApi.ts.
 
 import {
   createContext,
+  useCallback,
   useContext,
-  useState,
+  useEffect,
+  useReducer,
+  useRef,
   type PropsWithChildren,
-} from "react";
+} from 'react';
+import { decideReport, getReports } from '../services/moderationApi';
+import type {
+  ModerationReport,
+  ReportAction,
+  ReportDecisionResponse,
+  ReportFilters,
+} from '../types/moderation';
 
-export type ReportDecision =
-  | "Dismissed"
-  | "Removed"
-  | "Warned"
-  | "Escalated";
+interface State {
+  status: 'loading' | 'success' | 'error';
+  reports: ModerationReport[];
+  error: string | null;
+  refreshing: boolean;
+  submittingId: string | null;
+}
 
-export type Report = {
-  id: string;
-  title: string;
-  category: string;
-  reportedUser: string;
-  reporter: string;
-  content: string;
-  reason: string;
-  status: "Open" | ReportDecision;
+type Action =
+  | { type: 'FETCH_START'; silent: boolean }
+  | { type: 'FETCH_SUCCESS'; reports: ModerationReport[] }
+  | { type: 'FETCH_ERROR'; error: string }
+  | { type: 'SUBMIT_START'; id: string }
+  | { type: 'SUBMIT_SUCCESS'; report: ModerationReport }
+  | { type: 'SUBMIT_END' };
+
+const initialState: State = {
+  status: 'loading',
+  reports: [],
+  error: null,
+  refreshing: false,
+  submittingId: null,
 };
 
-export type ReportLog = {
-  timestamp: any;
-  id: string;
-  reportId: string;
-  title: string;
-  decision: ReportDecision;
-  reason: string;
-  date: string;
-};
+function reducer(state: State, action: Action): State {
+  switch (action.type) {
+    case 'FETCH_START':
+      return action.silent
+        ? { ...state, refreshing: true }
+        : { ...state, status: 'loading', error: null };
+    case 'FETCH_SUCCESS':
+      return {
+        ...state,
+        status: 'success',
+        reports: action.reports,
+        error: null,
+        refreshing: false,
+      };
+    case 'FETCH_ERROR':
+      return {
+        ...state,
+        status: state.reports.length > 0 ? 'success' : 'error',
+        error: action.error,
+        refreshing: false,
+      };
+    case 'SUBMIT_START':
+      return { ...state, submittingId: action.id };
+    case 'SUBMIT_SUCCESS':
+      return {
+        ...state,
+        submittingId: null,
+        reports: state.reports.map((item) =>
+          item.id === action.report.id ? action.report : item,
+        ),
+      };
+    case 'SUBMIT_END':
+      return { ...state, submittingId: null };
+    default:
+      return state;
+  }
+}
 
-const initialReports: Report[] = [
-  {
-    id: "R-201",
-    title: "Misleading Tutor Advertisement",
-    category: "False Information",
-    reportedUser: "Tutor Demo Account",
-    reporter: "Student Demo Account",
-    content: "Guaranteed A+ results for every student.",
-    reason: "The advertised guarantee is misleading.",
-    status: "Open",
-  },
-  {
-    id: "R-202",
-    title: "Inappropriate Tuition Post",
-    category: "Inappropriate Content",
-    reportedUser: "Student Demo Account 2",
-    reporter: "Tutor Demo Account 2",
-    content: "A tuition advertisement containing insulting language.",
-    reason: "The post contains inappropriate language.",
-    status: "Open",
-  },
-];
+function messageOf(err: unknown, fallback: string): string {
+  return err instanceof Error ? err.message : fallback;
+}
 
-type ReportsContextValue = {
-  reports: Report[];
-  reportHistory: ReportLog[];
+interface ReportsContextValue extends State {
+  refreshReports: (filters?: ReportFilters) => Promise<void>;
   resolveReport: (
-    id: string,
-    decision: ReportDecision,
-    reason?: string
-  ) => void;
-};
+    reportId: string,
+    action: ReportAction,
+    note?: string,
+  ) => Promise<ReportDecisionResponse>;
+}
 
 const ReportsContext = createContext<ReportsContextValue | null>(null);
 
 export function ReportsProvider({ children }: PropsWithChildren) {
-  const [reports, setReports] = useState(initialReports);
-  const [reportHistory, setReportHistory] = useState<ReportLog[]>([]);
+  const [state, dispatch] = useReducer(reducer, initialState);
 
-  const resolveReport = (
-    id: string,
-    decision: ReportDecision,
-    reason = ""
-  ) => {
-    const report = reports.find(
-      (item) => item.id === id && item.status === "Open"
-    );
+  const mountedRef = useRef(true);
+  const loadedOnceRef = useRef(false);
 
-    if (!report) return;
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
-    setReports((current) =>
-      current.map((item) =>
-        item.id === id ? { ...item, status: decision } : item
-      )
-    );
+  const refreshReports = useCallback(async (filters?: ReportFilters) => {
+    dispatch({ type: 'FETCH_START', silent: loadedOnceRef.current });
+    try {
+      const reports = await getReports(filters);
+      if (mountedRef.current) {
+        loadedOnceRef.current = true;
+        dispatch({ type: 'FETCH_SUCCESS', reports });
+      }
+    } catch (err) {
+      if (mountedRef.current) {
+        dispatch({
+          type: 'FETCH_ERROR',
+          error: messageOf(err, 'Failed to load reports.'),
+        });
+      }
+    }
+  }, []);
 
-    setReportHistory((current) => [
-      {
-        id: `${Date.now()}-${id}`,
-        reportId: id,
-        title: report.title,
-        decision,
-        reason,
-        date: new Date().toLocaleString(),
-        timestamp: Date.now(),
-      },
-      ...current,
-    ]);
-  };
+  const resolveReport = useCallback(
+    async (
+      reportId: string,
+      action: ReportAction,
+      note?: string,
+    ): Promise<ReportDecisionResponse> => {
+      dispatch({ type: 'SUBMIT_START', id: reportId });
+      try {
+        const result = await decideReport(reportId, action, note);
+        if (mountedRef.current) {
+          dispatch({ type: 'SUBMIT_SUCCESS', report: result.report });
+        }
+        return result;
+      } catch (err) {
+        if (mountedRef.current) {
+          dispatch({ type: 'SUBMIT_END' });
+        }
+        throw err;
+      }
+    },
+    [],
+  );
 
   return (
     <ReportsContext.Provider
-      value={{ reports, reportHistory, resolveReport }}
+      value={{
+        ...state,
+        refreshReports,
+        resolveReport,
+      }}
     >
       {children}
     </ReportsContext.Provider>
@@ -114,10 +165,8 @@ export function ReportsProvider({ children }: PropsWithChildren) {
 
 export function useReports() {
   const context = useContext(ReportsContext);
-
   if (!context) {
-    throw new Error("ReportsProvider is missing.");
+    throw new Error('ReportsProvider is missing.');
   }
-
   return context;
 }
