@@ -119,7 +119,8 @@ function formatPost(row) {
     studentId:        row.student_id,
     studentName:      row.student_name,
     title:            row.title,
-    subject:          row.subject,
+    subject:          row.subject,          // first subject (older apps read this)
+    subjects:         row.subjects,
     classLevel:       row.class_level,
     numberOfStudents: row.number_of_students ?? null,
     tutorGender:      row.tutor_gender       ?? null,
@@ -380,10 +381,41 @@ router.get(
 // Tuition posts
 // ══════════════════════════════════════════════════════════════════
 
+const MAX_POST_SUBJECTS = 10;
+
+/**
+ * Read the subjects of a new post from the body.
+ * Returns { subjects } on success or { error } with a message for the 400.
+ * The same subject sent twice is kept once.
+ */
+function readPostSubjects(b) {
+  const raw = b.subjects !== undefined && b.subjects !== null ? b.subjects : [b.subject];
+  if (!Array.isArray(raw)) {
+    return { error: 'subjects must be a list.' };
+  }
+  const subjects = [];
+  for (const item of raw) {
+    const name = typeof item === 'string' ? item.trim() : '';
+    if (!name || name.length > 100) {
+      return { error: 'At least one valid subject is required.' };
+    }
+    if (!subjects.includes(name)) subjects.push(name);
+  }
+  if (subjects.length === 0) {
+    return { error: 'At least one valid subject is required.' };
+  }
+  if (subjects.length > MAX_POST_SUBJECTS) {
+    return { error: `Choose at most ${MAX_POST_SUBJECTS} subjects.` };
+  }
+  return { subjects };
+}
+
 // ── POST /api/posts ───────────────────────────────────────────────
 // Create one of MY tuition posts. Body (camelCase):
-//   title, subject, classLevel, area, daysPerWeek, minSalary, maxSalary,
+//   title, subjects, classLevel, area, daysPerWeek, minSalary, maxSalary,
 //   description  (required)
+//   subjects is a list with at least one subject. An older app sends one
+//   "subject" text instead, and that still works.
 //   numberOfStudents, tutorGender, teachingMethod, preferredTime,
 //   division, district  (optional)
 // The form's minimum salary is stored in tuition_posts.salary and its
@@ -394,7 +426,7 @@ router.post(
   '/posts',
   requireAuth,
   requireRole('student'),
-  validate.body(['title', 'subject', 'classLevel', 'area', 'daysPerWeek', 'minSalary', 'maxSalary', 'description']),
+  validate.body(['title', 'classLevel', 'area', 'daysPerWeek', 'minSalary', 'maxSalary', 'description']),
   async (req, res, next) => {
     const b = req.body;
 
@@ -403,11 +435,11 @@ router.post(
     if (title.length < 5 || title.length > 120) {
       return next(createError(400, 'VALIDATION_ERROR', 'Title must be 5–120 characters.'));
     }
-    const subject    = typeof b.subject    === 'string' ? b.subject.trim()    : '';
     const classLevel = typeof b.classLevel === 'string' ? b.classLevel.trim() : '';
     const area       = typeof b.area       === 'string' ? b.area.trim()       : '';
-    if (!subject || subject.length > 100) {
-      return next(createError(400, 'VALIDATION_ERROR', 'Subject is required.'));
+    const { subjects, error: subjectsError } = readPostSubjects(b);
+    if (subjectsError) {
+      return next(createError(400, 'VALIDATION_ERROR', subjectsError));
     }
     if (!classLevel || classLevel.length > 100) {
       return next(createError(400, 'VALIDATION_ERROR', 'Class level is required.'));
@@ -474,14 +506,14 @@ router.post(
         `INSERT INTO tuition_posts
            (student_id, title, subject, class_level, area, salary, days_per_week,
             details, status, number_of_students, tutor_gender, teaching_method,
-            preferred_time, division, district, max_salary)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open', $9, $10, $11, $12, $13, $14, $15)
+            preferred_time, division, district, max_salary, subjects)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open', $9, $10, $11, $12, $13, $14, $15, $16)
          RETURNING id`,
         [
-          req.user.id, title, subject, classLevel, area,
+          req.user.id, title, subjects[0], classLevel, area,
           minSalary, daysPerWeek, description,
           numberOfStudents, tutorGender, teachingMethod,
-          preferredTime, division, district, maxSalary,
+          preferredTime, division, district, maxSalary, subjects,
         ],
       );
 

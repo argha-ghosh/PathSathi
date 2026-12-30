@@ -183,18 +183,18 @@ async function seed() {
     console.log('Seeding tuition_posts...');
     await client.query(`
       INSERT INTO tuition_posts
-        (id, student_id, title, subject, class_level, area, salary, days_per_week, details, status)
+        (id, student_id, title, subject, subjects, class_level, area, salary, days_per_week, details, status)
       VALUES
         ($1, $2, 'Need Math tutor for Class 10',
-         'Mathematics', 'Class 10', 'Dhanmondi', 2500, 3,
+         'Mathematics', ARRAY['Mathematics'], 'Class 10', 'Dhanmondi', 2500, 3,
          'Looking for a patient tutor for my daughter. Focus on algebra and geometry.', 'open'),
 
         ($3, $4, 'HSC Physics and Chemistry',
-         'Physics', 'HSC', 'Gulshan', 3500, 4,
+         'Physics', ARRAY['Physics', 'Chemistry'], 'HSC', 'Gulshan', 3500, 4,
          'Need tutor who can cover both Physics and Chemistry for HSC exams.', 'open'),
 
         ($5, $6, 'Class 9 English',
-         'English', 'Class 9', 'Mirpur', 2000, 2,
+         'English', ARRAY['English'], 'Class 9', 'Mirpur', 2000, 2,
          'Basic grammar and writing skills improvement needed.', 'closed')
       ON CONFLICT (id) DO NOTHING;
     `, [

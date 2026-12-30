@@ -342,7 +342,7 @@ router.patch(
       // category names as plain text / arrays — check all three
       const inUse = await pool.query(
         `SELECT 1 FROM tuition_posts
-         WHERE subject = $1 OR class_level = $1
+         WHERE $1 = ANY(subjects) OR class_level = $1
          LIMIT 1`,
         [cat.name],
       );
@@ -392,7 +392,7 @@ router.delete(
 
       // In-use check
       const inUse = await pool.query(
-        `SELECT 1 FROM tuition_posts WHERE subject = $1 OR class_level = $1 LIMIT 1`,
+        `SELECT 1 FROM tuition_posts WHERE $1 = ANY(subjects) OR class_level = $1 LIMIT 1`,
         [cat.name],
       );
       const inProfile = await pool.query(

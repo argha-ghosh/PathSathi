@@ -142,8 +142,12 @@ export default function TuitionDetailScreen() {
         {/* Hero */}
         <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>
-            <View style={styles.subjectPill}>
-              <Text style={styles.subjectPillText}>{post.subject}</Text>
+            <View style={styles.subjectList}>
+              {post.subjects.map((subject) => (
+                <View key={subject} style={styles.subjectPill}>
+                  <Text style={styles.subjectPillText}>{subject}</Text>
+                </View>
+              ))}
             </View>
             {isClosed ? (
               <View style={styles.closedBadge}>
@@ -408,6 +412,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.divider,
   },
   heroTopRow:      { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, flexWrap: 'wrap' },
+  subjectList:     { flex: 1, flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs, marginRight: Spacing.sm },
   subjectPill:     { backgroundColor: Colors.primarySurface, paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: Radius.full },
   subjectPillText: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.primary },
   closedBadge:     { backgroundColor: Colors.background, paddingHorizontal: Spacing.sm, paddingVertical: 3, borderRadius: Radius.full, borderWidth: 1, borderColor: Colors.border },
