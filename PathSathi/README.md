@@ -135,6 +135,8 @@ npm run dev
 Server listens on `http://localhost:3000`.
 Quick check: open `http://localhost:3000/api/health` in your browser.
 
+**Uploaded documents:** by default they are saved in `server/uploads/`. Free hosts delete local files on restart, so for a deployed server set `STORAGE_BUCKET`, `STORAGE_ENDPOINT` and the AWS keys in `server/.env` (see `.env.example`) to use S3-compatible cloud storage instead.
+
 ---
 
 ## 6 — Configure the app

@@ -1112,29 +1112,33 @@ function formatReport(row) {
 }
 
 // ── POST /api/reports ─────────────────────────────────────────────
-// File a report against a tutor (targetType must be "user").
+// A student reports a tutor (targetType "user").
+// A tutor reports a tuition post (targetType "post").
 // Body: { targetType, targetId, reason, details? }
 //
 // Error cases:
 //   400 – missing/invalid fields, or "other" with details < 10 chars
-//   404 – target is not an existing tutor
-//   409 – student already has an open report on this tutor
+//   404 – target is not an existing tutor / tuition post
+//   409 – the caller already has an open report on this target
 //       (caught as PG 23505 from the partial UNIQUE index in migration 101)
 //   201 – created; body is the new Report
 
 router.post(
   '/reports',
   requireAuth,
-  requireRole('student'),
+  requireRole('student', 'tutor'),
   validate.body(['targetType', 'targetId', 'reason']),
   async (req, res, next) => {
     const { targetType, targetId, reason } = req.body;
     const details = typeof req.body.details === 'string' ? req.body.details.trim() : null;
 
     // ── Validate fields ───────────────────────────────────────────
-    if (targetType !== 'user') {
-      return next(createError(400, 'VALIDATION_ERROR',
-        'targetType must be "user". Student reports can only target tutors.'));
+    // Each role reports what it can see: students see tutors, tutors see posts.
+    const isTutor = req.user.role === 'tutor';
+    if (targetType !== (isTutor ? 'post' : 'user')) {
+      return next(createError(400, 'VALIDATION_ERROR', isTutor
+        ? 'targetType must be "post". Tutors can only report tuition posts.'
+        : 'targetType must be "user". Students can only report tutors.'));
     }
     if (typeof targetId !== 'string' || !UUID_RE.test(targetId)) {
       return next(createError(400, 'VALIDATION_ERROR', 'targetId must be a UUID.'));
@@ -1151,13 +1155,17 @@ router.post(
     }
 
     try {
-      // ── 404: target must be an active tutor ───────────────────
-      const { rows: tutorRows } = await pool.query(
-        `SELECT id FROM users WHERE id = $1 AND role = 'tutor'`,
+      // ── 404: the target must exist ────────────────────────────
+      const { rows: targetRows } = await pool.query(
+        isTutor
+          ? `SELECT id FROM tuition_posts WHERE id = $1 AND status <> 'removed'`
+          : `SELECT id FROM users WHERE id = $1 AND role = 'tutor'`,
         [targetId],
       );
-      if (tutorRows.length === 0) {
-        return next(createError(404, 'NOT_FOUND', 'The reported user is not a tutor.'));
+      if (targetRows.length === 0) {
+        return next(createError(404, 'NOT_FOUND', isTutor
+          ? 'Tuition post not found.'
+          : 'The reported user is not a tutor.'));
       }
 
       // ── Insert (409 from partial UNIQUE index on open reports) ─
@@ -1173,7 +1181,7 @@ router.post(
       } catch (insertErr) {
         if (insertErr.code === '23505') {
           return next(createError(409, 'ALREADY_REPORTED',
-            'You already have an open report against this tutor.'));
+            `You already have an open report against this ${isTutor ? 'post' : 'tutor'}.`));
         }
         throw insertErr;
       }
@@ -1186,13 +1194,13 @@ router.post(
 );
 
 // ── GET /api/reports/mine ─────────────────────────────────────────
-// The calling student's own reports, newest first.
+// The calling student's or tutor's own reports, newest first.
 // Returns all statuses: open, actioned, dismissed, escalated.
 
 router.get(
   '/reports/mine',
   requireAuth,
-  requireRole('student'),
+  requireRole('student', 'tutor'),
   async (req, res, next) => {
     try {
       const { rows } = await pool.query(
