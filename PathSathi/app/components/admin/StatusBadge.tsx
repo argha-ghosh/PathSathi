@@ -5,7 +5,7 @@ import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Colors, Spacing, Radius, Typography } from '../../constants/theme';
 
-type BadgeStatus =
+export type BadgeStatus =
   | 'active'
   | 'suspended'
   | 'banned'
