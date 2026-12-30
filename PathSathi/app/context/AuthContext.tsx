@@ -12,7 +12,7 @@ import type { AuthUser } from '../services/authApi';
 import type { TutorProfile } from '../types/tutor';
 
 // Real API
-import { ApiError, apiClient, clearAuthToken, IS_REAL_API, setAuthToken } from '../services/api';
+import { ApiError, apiClient, clearAuthToken, IS_REAL_API, setAuthToken, wakeServer } from '../services/api';
 
 // Mock fallbacks (used only when IS_REAL_API === false)
 import { setCurrentUserId } from '../mocks/authStore';
@@ -105,6 +105,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // ── Restore session on mount ──────────────────────────────────
   useEffect(() => {
+    wakeServer();
     async function restoreSession() {
       try {
         const [storedUser, storedToken] = await Promise.all([
@@ -121,7 +122,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
             // Verify the token is still valid by calling /me
             try {
-              const { data } = await apiClient.get('/api/auth/me');
+              // Short wait: if the server is still waking up, open the app anyway.
+              const { data } = await apiClient.get('/api/auth/me', { timeout: 15_000 });
               const freshUser: AuthUser = {
                 id:    data.id,
                 email: data.email,

@@ -18,7 +18,9 @@ export const IS_REAL_API = API_BASE_URL.length > 0;
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 15_000,
+  // The free online server sleeps when nobody uses it and needs about a minute
+  // to wake up, so wait longer than that before showing an error.
+  timeout: 75_000,
   headers: {
     'Content-Type': 'application/json',
     // Free ngrok addresses show browsers a warning page instead of our API.
@@ -26,6 +28,13 @@ export const apiClient = axios.create({
     'ngrok-skip-browser-warning': 'true',
   },
 });
+
+// ── Wake the server ───────────────────────────────────────────────
+// Called once when the app opens, so the server is waking up while the user is
+// still typing their email and password. The answer is not needed.
+export function wakeServer(): void {
+  if (IS_REAL_API) apiClient.get('/api/health').catch(() => {});
+}
 
 // ── Token helpers ─────────────────────────────────────────────────
 
