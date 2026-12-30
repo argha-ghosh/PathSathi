@@ -40,6 +40,21 @@ export default function ModeratorLayout() {
             name="reports/[id]/action"
             options={{ title: 'Moderation Action' }}
           />
+
+          <Stack.Screen
+            name="users/[id]"
+            options={{ title: 'User Warnings' }}
+          />
+
+          <Stack.Screen
+            name="documents/index"
+            options={{ title: 'Document Review' }}
+          />
+
+          <Stack.Screen
+            name="documents/[id]"
+            options={{ title: 'Review Document' }}
+          />
         </Stack>
       </ReportsProvider>
     </ModerationProvider>

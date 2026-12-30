@@ -9,7 +9,7 @@ import { Colors, Radius, Shadow, Spacing, TouchTarget, Typography } from '@/cons
 import { useModeration } from '@/context/moderation';
 import { ApiError } from '@/services/api';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -39,6 +39,11 @@ export default function TutorDetailScreen() {
   const [reason, setReason] = useState('');
   const [validationError, setValidationError] = useState('');
   const [submitError, setSubmitError] = useState('');
+
+  // Load the list here too, so the screen also works when opened directly.
+  useEffect(() => {
+    void refreshTutors();
+  }, [refreshTutors]);
 
   const tutor = tutors.find((item) => item.id === id);
   const isSubmitting = Boolean(id && decidingId === id);
@@ -85,7 +90,7 @@ export default function TutorDetailScreen() {
         Alert.alert(
           decision === 'approved' ? 'Tutor Approved' : 'Application Rejected',
           decision === 'approved'
-            ? `${tutor.name}'s application status is now Approved. Document verification (is_verified) is unchanged.`
+            ? `${tutor.name}'s application status is now Approved. The Verified badge comes from document review.`
             : `${tutor.name}'s application has been rejected.`,
         );
       }
@@ -103,7 +108,7 @@ export default function TutorDetailScreen() {
     if (isSubmitting) return;
     confirmAction({
       title: 'Approve Tutor Application',
-      message: `Approve ${tutor.name}'s application? This updates verification status only (document verification is separate).`,
+      message: `Approve ${tutor.name}'s application? Documents are reviewed separately.`,
       confirmText: 'Approve',
       onConfirm: () => {
         void runDecision('approved');
@@ -196,6 +201,17 @@ export default function TutorDetailScreen() {
             value={tutor.isVerified ? 'Verified' : 'Not yet verified'}
           />
           {tutor.bio ? <DetailRow label="Bio" value={tutor.bio} /> : null}
+
+          <Pressable
+            style={styles.linkButton}
+            onPress={() =>
+              router.push({ pathname: '/moderator/users/[id]', params: { id: tutor.id } })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`View warnings for ${tutor.name}`}
+          >
+            <Text style={styles.linkText}>View Warnings</Text>
+          </Pressable>
         </View>
 
         {submitError ? (
@@ -393,6 +409,16 @@ const styles = StyleSheet.create({
     color: Colors.textPrimary,
     marginTop: 2,
     lineHeight: 21,
+  },
+  linkButton: {
+    minHeight: TouchTarget,
+    justifyContent: 'center',
+    marginTop: Spacing.sm,
+  },
+  linkText: {
+    color: Colors.primary,
+    fontWeight: Typography.bold,
+    fontSize: Typography.md,
   },
   errorBanner: {
     backgroundColor: Colors.errorSurface,

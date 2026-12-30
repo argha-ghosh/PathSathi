@@ -3,11 +3,10 @@
 // for Moderator screens. Uses constants/theme.ts exclusively.
 
 import { Colors, Radius, Shadow, Spacing, TouchTarget, Typography } from '@/constants/theme';
+import type { ReviewDocType } from '@/types/moderation';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import {
   ActivityIndicator,
-  Alert,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -70,39 +69,8 @@ export function EmptyState({
   );
 }
 
-/**
- * Cross-platform confirmation dialog (Alert.alert on iOS/Android,
- * window.confirm on web where Alert.alert is a no-op).
- */
-export function confirmAction({
-  title,
-  message,
-  confirmText = 'Confirm',
-  destructive = false,
-  onConfirm,
-}: {
-  title: string;
-  message: string;
-  confirmText?: string;
-  destructive?: boolean;
-  onConfirm: () => void;
-}): void {
-  if (Platform.OS === 'web') {
-    if (window.confirm(`${title}\n\n${message}`)) {
-      onConfirm();
-    }
-    return;
-  }
-
-  Alert.alert(title, message, [
-    { text: 'Cancel', style: 'cancel' },
-    {
-      text: confirmText,
-      style: destructive ? 'destructive' : 'default',
-      onPress: onConfirm,
-    },
-  ]);
-}
+// The confirm dialog is shared by every role; it lives in utils/confirm.ts.
+export { confirmAction } from '@/utils/confirm';
 
 export function formatDateTime(iso: string): string {
   const date = new Date(iso);
@@ -119,6 +87,12 @@ export function formatDateTime(iso: string): string {
 export function formatStatusLabel(status: string): string {
   return status.charAt(0).toUpperCase() + status.slice(1);
 }
+
+export const DOC_TYPE_NAMES: Record<ReviewDocType, string> = {
+  nid: 'National ID',
+  student_id: 'Student ID',
+  certificate: 'Certificate',
+};
 
 const ACTION_LABELS: Record<string, string> = {
   approved_tutor: 'Approved Tutor',

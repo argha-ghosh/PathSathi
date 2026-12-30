@@ -57,6 +57,7 @@ export default function ModeratorDashboard() {
   const stats = dashboard ?? {
     pendingVerifications: 0,
     approvedTutors: 0,
+    pendingDocuments: 0,
     openReports: 0,
     processedReports: 0,
     escalatedCases: 0,
@@ -71,6 +72,14 @@ export default function ModeratorDashboard() {
       iconColor: Colors.primary,
       iconBackground: Colors.primarySurface,
       onPress: () => router.navigate('/moderator/verify'),
+    },
+    {
+      label: 'Pending Documents',
+      value: stats.pendingDocuments,
+      icon: 'document-attach-outline',
+      iconColor: Colors.primary,
+      iconBackground: Colors.primarySurface,
+      onPress: () => router.navigate('/moderator/documents'),
     },
     {
       label: 'Open Reports',
@@ -164,11 +173,13 @@ export default function ModeratorDashboard() {
         )}
 
         <View style={styles.grid}>
-          {cards.map((card) => (
+          {cards.map((card, index) => (
             <Pressable
               key={card.label}
               style={({ pressed }) => [
                 styles.card,
+                // An odd last card fills its row
+                index === cards.length - 1 && cards.length % 2 === 1 && styles.cardWide,
                 pressed && styles.pressed,
               ]}
               onPress={card.onPress}
@@ -282,6 +293,9 @@ const styles = StyleSheet.create({
     borderColor: Colors.border,
     padding: Spacing.base,
     ...Shadow.sm,
+  },
+  cardWide: {
+    width: '100%',
   },
   pressed: {
     opacity: 0.78,

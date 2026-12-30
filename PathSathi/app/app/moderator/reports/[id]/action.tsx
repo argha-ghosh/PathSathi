@@ -9,7 +9,7 @@ import { useModeration } from '@/context/moderation';
 import { useReports } from '@/context/reports';
 import { ApiError } from '@/services/api';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -36,6 +36,11 @@ export default function ModerationActionScreen() {
   const [note, setNote] = useState('');
   const [validationError, setValidationError] = useState('');
   const [submitError, setSubmitError] = useState('');
+
+  // Load the list here too, so the screen also works when opened directly.
+  useEffect(() => {
+    void refreshReports();
+  }, [refreshReports]);
 
   const report = reports.find((item) => item.id === id);
   const isSubmitting = Boolean(id && submittingId === id);
@@ -71,8 +76,16 @@ export default function ModerationActionScreen() {
   const runSubmit = async (cleanNote: string) => {
     setSubmitError('');
     try {
-      await resolveReport(report.id, decision, cleanNote);
+      const result = await resolveReport(report.id, decision, cleanNote);
       void refreshDashboard();
+      if (result.escalated && report.targetUserId) {
+        // 3rd active warning: show the history with its "Escalated to admin" banner.
+        router.replace({
+          pathname: '/moderator/users/[id]',
+          params: { id: report.targetUserId },
+        });
+        return;
+      }
       if (Platform.OS !== 'web') {
         Alert.alert(
           decision === 'warn' ? 'Warning Issued' : 'Escalated to Admin',
@@ -176,7 +189,7 @@ export default function ModerationActionScreen() {
 
             <Text style={styles.hint}>
               {decision === 'warn'
-                ? 'Record a formal warning for the reported user (or post owner).'
+                ? 'Record a formal warning for the reported user (or post owner). A 3rd active warning escalates them to the admin.'
                 : 'Flag this report for review by an administrator.'}
             </Text>
 

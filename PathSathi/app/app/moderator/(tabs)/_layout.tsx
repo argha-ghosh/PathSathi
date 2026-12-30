@@ -26,7 +26,8 @@ type Destination =
   | '/moderator/verify'
   | '/moderator/reports'
   | '/moderator/history'
-  | '/moderator/account';
+  | '/moderator/account'
+  | '/moderator/documents';
 
 const TAB_PATHS: Destination[] = [
   '/moderator',
@@ -52,6 +53,11 @@ const MENU_ITEMS: MenuItem[] = [
     title: 'Verify',
     icon: 'checkmark-circle-outline',
     path: '/moderator/verify',
+  },
+  {
+    title: 'Documents',
+    icon: 'document-attach-outline',
+    path: '/moderator/documents',
   },
   {
     title: 'Reports',
