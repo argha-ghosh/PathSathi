@@ -13,6 +13,7 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import AnnouncementBanner from '../../../components/AnnouncementBanner';
 import { EmptyState } from '../../../components/tutor/EmptyState';
 import { ErrorState } from '../../../components/tutor/ErrorState';
 import { FilterChips } from '../../../components/tutor/FilterChips';
@@ -163,6 +164,8 @@ export default function BoardScreen() {
           <SegmentedTabs tabs={VIEW_TABS} activeTab={view} onTabChange={setView} />
         </View>
       </View>
+
+      <AnnouncementBanner />
 
       {view === 'recommended' ? (
         // Recommended keeps its own state; the Board list below keeps its
