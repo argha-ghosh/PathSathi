@@ -1,6 +1,7 @@
 // components/AnnouncementBanner.tsx
 // Displays active announcements for the current user's role.
-// Already placed in student and tutor layouts — do not edit those layouts.
+// Shown only on the student Find Tutors screen and the tutor Tuition Board,
+// inside their SafeAreaView, so it never covers the phone's status bar.
 
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
@@ -14,11 +15,7 @@ interface Announcement {
   body: string;
 }
 
-interface Props {
-  role: 'student' | 'tutor';
-}
-
-export default function AnnouncementBanner(_props: Props): React.ReactElement | null {
+export default function AnnouncementBanner(): React.ReactElement | null {
   const [items,     setItems]     = useState<Announcement[]>([]);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
@@ -55,6 +52,7 @@ export default function AnnouncementBanner(_props: Props): React.ReactElement | 
       <TouchableOpacity
         onPress={dismiss}
         style={styles.closeBtn}
+        hitSlop={10}
         accessibilityRole="button"
         accessibilityLabel="Dismiss announcement"
       >
@@ -67,10 +65,12 @@ export default function AnnouncementBanner(_props: Props): React.ReactElement | 
 const styles = StyleSheet.create({
   banner: {
     backgroundColor: Colors.primarySurface,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
-    paddingHorizontal: Spacing.base,
-    paddingVertical: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Colors.primaryLight,
+    borderRadius: Radius.lg,
+    marginHorizontal: Spacing.base,
+    marginVertical: Spacing.sm,
+    padding: Spacing.md,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: Spacing.sm,

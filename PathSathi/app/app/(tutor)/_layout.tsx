@@ -2,7 +2,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { router, Tabs } from 'expo-router';
 import React from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import AnnouncementBanner from '../../components/AnnouncementBanner';
 import AcceptedBanner from '../../components/tutor/AcceptedBanner';
 import { Colors, Spacing, Typography } from '../../constants/theme';
 import { useAcceptNotifications } from '../../hooks/useAcceptNotifications';
@@ -56,7 +55,6 @@ export default function TutorTabLayout() {
 
   return (
     <View style={styles.container}>
-      <AnnouncementBanner role="tutor" />
       <Tabs
       screenOptions={{
         // Hide the default Tabs header — each Stack inside a tab has its own

@@ -22,6 +22,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
+import AnnouncementBanner from '../../../components/AnnouncementBanner';
 import { useAuth } from '../../../context/AuthContext';
 import { useTutors } from '../../../hooks/useTutors';
 import { useSavedTutors } from '../../../hooks/useSavedTutors';
@@ -97,6 +98,8 @@ export default function StudentHomeScreen() {
           <Ionicons name="log-out-outline" size={22} color={Colors.textSecondary} />
         </Pressable>
       </View>
+
+      <AnnouncementBanner />
 
       {/* ── Search bar ── */}
       <View style={styles.searchBar}>
