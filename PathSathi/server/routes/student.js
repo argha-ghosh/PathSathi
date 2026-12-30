@@ -119,7 +119,7 @@ function formatPost(row) {
     studentId:        row.student_id,
     studentName:      row.student_name,
     title:            row.title,
-    subject:          row.subject,
+    subjects:         row.subjects        ?? [],
     classLevel:       row.class_level,
     numberOfStudents: row.number_of_students ?? null,
     tutorGender:      row.tutor_gender       ?? null,
@@ -394,7 +394,7 @@ router.post(
   '/posts',
   requireAuth,
   requireRole('student'),
-  validate.body(['title', 'subject', 'classLevel', 'area', 'daysPerWeek', 'minSalary', 'maxSalary', 'description']),
+  validate.body(['title', 'subjects', 'classLevel', 'area', 'daysPerWeek', 'minSalary', 'maxSalary', 'description']),
   async (req, res, next) => {
     const b = req.body;
 
@@ -403,12 +403,17 @@ router.post(
     if (title.length < 5 || title.length > 120) {
       return next(createError(400, 'VALIDATION_ERROR', 'Title must be 5–120 characters.'));
     }
-    const subject    = typeof b.subject    === 'string' ? b.subject.trim()    : '';
+    // subjects: accept array or single string (backward compat)
+    const rawSubjects = Array.isArray(b.subjects)
+      ? b.subjects
+      : (typeof b.subjects === 'string' ? [b.subjects] : []);
+    const subjects = rawSubjects.map((s) => String(s).trim()).filter(Boolean);
+    if (subjects.length === 0) {
+      return next(createError(400, 'VALIDATION_ERROR', 'At least one subject is required.'));
+    }
+
     const classLevel = typeof b.classLevel === 'string' ? b.classLevel.trim() : '';
     const area       = typeof b.area       === 'string' ? b.area.trim()       : '';
-    if (!subject || subject.length > 100) {
-      return next(createError(400, 'VALIDATION_ERROR', 'Subject is required.'));
-    }
     if (!classLevel || classLevel.length > 100) {
       return next(createError(400, 'VALIDATION_ERROR', 'Class level is required.'));
     }
@@ -472,13 +477,13 @@ router.post(
     try {
       const { rows: inserted } = await pool.query(
         `INSERT INTO tuition_posts
-           (student_id, title, subject, class_level, area, salary, days_per_week,
+           (student_id, title, subjects, class_level, area, salary, days_per_week,
             details, status, number_of_students, tutor_gender, teaching_method,
             preferred_time, division, district, max_salary)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'open', $9, $10, $11, $12, $13, $14, $15)
          RETURNING id`,
         [
-          req.user.id, title, subject, classLevel, area,
+          req.user.id, title, subjects, classLevel, area,
           minSalary, daysPerWeek, description,
           numberOfStudents, tutorGender, teachingMethod,
           preferredTime, division, district, maxSalary,

@@ -62,7 +62,7 @@ export interface StudentTuitionPost {
   studentId: string;
   studentName: string;
   title: string;
-  subject: string;
+  subjects: string[];
   classLevel: string;
   numberOfStudents: number | null;
   tutorGender: TutorGender | null;
@@ -84,7 +84,7 @@ export interface StudentTuitionPost {
 // salary is stored as the post's salary; maximum goes to max_salary.
 export interface CreatePostPayload {
   title: string;
-  subject: string;
+  subjects: string[];
   classLevel: string;
   area: string;
   daysPerWeek: number;

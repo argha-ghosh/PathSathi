@@ -288,7 +288,12 @@ function PostCard({
       </View>
 
       <View style={cardStyles.metaRow}>
-        <MetaChip icon="book-outline" label={post.subject} />
+        {post.subjects.slice(0, 2).map((s) => (
+          <MetaChip key={s} icon="book-outline" label={s} />
+        ))}
+        {post.subjects.length > 2 && (
+          <MetaChip icon="book-outline" label={`+${post.subjects.length - 2}`} />
+        )}
         <MetaChip icon="school-outline" label={post.classLevel} />
         <MetaChip icon="location-outline" label={post.area} />
         {post.teachingMethod ? <MetaChip icon="desktop-outline" label={post.teachingMethod} /> : null}
@@ -490,7 +495,7 @@ function ApplicantsModal({
 
 interface CreatePostForm {
   title: string;
-  subject: string;
+  subjects: string[];   // multi-select
   classLevel: string;
   numberOfStudents: string;
   daysPerWeek: string;
@@ -504,7 +509,7 @@ interface CreatePostForm {
 
 const EMPTY_FORM: CreatePostForm = {
   title: '',
-  subject: '',
+  subjects: [],
   classLevel: '',
   numberOfStudents: '1',
   daysPerWeek: '3',
@@ -528,7 +533,7 @@ function CreatePostModal({
 }) {
   const { subjects, classLevels, loading: categoriesLoading, error: categoriesError, retry: retryCategories } = useCategories();
   const [form, setForm] = useState<CreatePostForm>(EMPTY_FORM);
-  const [errors, setErrors] = useState<Partial<CreatePostForm>>({});
+  const [errors, setErrors] = useState<Partial<Record<string, string>>>({});
 
   function set(key: keyof CreatePostForm, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -536,9 +541,9 @@ function CreatePostModal({
   }
 
   function validate(): boolean {
-    const e: Partial<CreatePostForm> = {};
+    const e: Partial<Record<string, string>> = {};
     if (!form.title.trim() || form.title.trim().length < 5) e.title = 'Title must be at least 5 characters.';
-    if (!form.subject) e.subject = 'Choose a subject.';
+    if (form.subjects.length === 0) e.subjects = 'Choose at least one subject.';
     if (!form.classLevel) e.classLevel = 'Choose a class level.';
     if (!form.area.trim()) e.area = 'Enter the tuition area.';
     const min = Number(form.minSalary);
@@ -555,7 +560,7 @@ function CreatePostModal({
     if (!validate()) return;
     const created = await create({
       title: form.title.trim(),
-      subject: form.subject,
+      subjects: form.subjects,
       classLevel: form.classLevel,
       area: form.area.trim(),
       daysPerWeek: parseInt(form.daysPerWeek, 10),
@@ -613,13 +618,51 @@ function CreatePostModal({
               </View>
             ) : (
               <>
-                <PickerRow
-                  label="Subject"
-                  options={subjects}
-                  loading={categoriesLoading}
-                  value={form.subject}
-                  onChange={(v) => set('subject', v)}
-                />
+                {/* Multi-select subjects */}
+                <View style={pickerStyles.wrapper}>
+                  <Text style={pickerStyles.label}>
+                    Subject{' '}
+                    <Text style={{ color: Colors.textTertiary }}>
+                      (select all that apply)
+                    </Text>
+                  </Text>
+                  {categoriesLoading ? (
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  ) : (
+                    <View style={pickerStyles.multiRow}>
+                      {subjects.map((opt) => {
+                        const selected = form.subjects.includes(opt);
+                        return (
+                          <Pressable
+                            key={opt}
+                            style={[pickerStyles.chip, selected && pickerStyles.chipActive]}
+                            onPress={() => {
+                              const next = selected
+                                ? form.subjects.filter((s) => s !== opt)
+                                : [...form.subjects, opt];
+                              setForm((prev) => ({ ...prev, subjects: next }));
+                              setErrors((prev) => ({ ...prev, subjects: undefined }));
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Subject: ${opt}`}
+                            accessibilityState={{ selected }}
+                          >
+                            {selected && (
+                              <Ionicons name="checkmark" size={12} color={Colors.primary} style={{ marginRight: 2 }} />
+                            )}
+                            <Text style={[pickerStyles.chipText, selected && pickerStyles.chipTextActive]}>
+                              {opt}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+                  )}
+                  {errors.subjects ? (
+                    <Text style={pickerStyles.errorText}>{errors.subjects}</Text>
+                  ) : null}
+                </View>
+
                 <PickerRow
                   label="Class Level"
                   options={classLevels}
@@ -920,6 +963,7 @@ const pickerStyles = StyleSheet.create({
   wrapper: { marginBottom: Spacing.base, gap: Spacing.xs },
   label: { fontSize: Typography.sm, fontWeight: Typography.semiBold, color: Colors.textPrimary },
   row: { gap: Spacing.xs },
+  multiRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.xs },
   chip: {
     paddingHorizontal: Spacing.md,
     paddingVertical: 8,
