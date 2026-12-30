@@ -5,11 +5,12 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
 import {
   View, Text, FlatList, TouchableOpacity,
-  StyleSheet, Modal, ScrollView,
+  StyleSheet, ScrollView, BackHandler,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient, ApiError } from '../../services/api';
 import { useEscalationCount } from '../../context/escalationCount';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import ScreenContainer from '../../components/admin/ScreenContainer';
 import LoadingView    from '../../components/admin/LoadingView';
 import ErrorView      from '../../components/admin/ErrorView';
@@ -72,6 +73,10 @@ export default function EscalationsScreen() {
   const [confirmRes,  setConfirmRes]  = useState<Resolution | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
+  const keyboardHeight = useKeyboardHeight();
+  const detailScroll   = useRef<ScrollView>(null);
+  const detailOpen     = !!selected || detailLoad;
+
   const mountedRef = useRef(true);
   useEffect(() => {
     mountedRef.current = true;
@@ -99,6 +104,23 @@ export default function EscalationsScreen() {
 
   // Reload each time the tab is opened, so new cases show up.
   useFocusEffect(useCallback(() => { void fetchList(tab); }, [tab, fetchList]));
+
+  // Android back button closes the open case instead of leaving the screen.
+  useFocusEffect(useCallback(() => {
+    if (!detailOpen) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setSelected(null);
+      return true;
+    });
+    return () => sub.remove();
+  }, [detailOpen]));
+
+  // The form is at the bottom, so bring it above the open keyboard.
+  useEffect(() => {
+    if (keyboardHeight > 0) {
+      requestAnimationFrame(() => detailScroll.current?.scrollToEnd({ animated: true }));
+    }
+  }, [keyboardHeight]);
 
   async function openDetail(item: Escalation) {
     setDetailLoad(true);
@@ -175,6 +197,169 @@ export default function EscalationsScreen() {
     );
   }
 
+  // ── One case, full screen ──
+  // A normal view, not a <Modal>: a Modal is a separate Android window, where
+  // the keyboard events used by useKeyboardHeight are not reliable.
+  if (detailOpen) {
+    return (
+      <ScreenContainer>
+        {detailLoad ? (
+          <LoadingView message="Loading…" />
+        ) : selected ? (
+          <ScrollView
+            ref={detailScroll}
+            // Extra space so the keyboard never hides the note or the button
+            contentContainerStyle={[
+              styles.detail,
+              { paddingBottom: Spacing['3xl'] + keyboardHeight },
+            ]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Header */}
+            <View style={styles.detailHeader}>
+              <Text style={styles.detailTitle}>Escalation</Text>
+              <TouchableOpacity
+                onPress={() => setSelected(null)}
+                accessibilityLabel="Close"
+                accessibilityRole="button"
+              >
+                <Ionicons name="close" size={24} color={Colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
+
+            {/* User */}
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>User</Text>
+              <Text style={styles.sectionValue}>{selected.userName}</Text>
+              <Text style={styles.sectionSub}>{selected.userEmail}</Text>
+              <StatusBadge status={selected.userStatus as BadgeStatus} />
+            </View>
+
+            {/* Reason */}
+            <View style={styles.section}>
+              <Text style={styles.sectionLabel}>Reason</Text>
+              <Text style={styles.sectionValue}>{selected.reason}</Text>
+              <Text style={styles.sectionSub}>Source: {selected.source}</Text>
+            </View>
+
+            {/* Related report */}
+            {selected.reportId ? (
+              <View style={styles.section}>
+                <Text style={styles.sectionLabel}>Related Report</Text>
+                <Text style={styles.sectionValue}>{selected.reportReason}</Text>
+                {selected.reportDetails ? (
+                  <Text style={styles.sectionSub}>{selected.reportDetails}</Text>
+                ) : null}
+              </View>
+            ) : null}
+
+            {/* Warnings */}
+            {selected.warnings && selected.warnings.length > 0 ? (
+              <View style={styles.section}>
+                <Text style={styles.sectionLabel}>
+                  Warnings ({selected.warnings.length})
+                </Text>
+                {selected.warnings.map((w) => (
+                  <View
+                    key={w.id}
+                    style={[styles.warnRow, w.status === 'revoked' && styles.warnRevoked]}
+                  >
+                    <Text style={styles.warnReason}>{w.reason}</Text>
+                    <Text style={styles.warnMeta}>
+                      {w.severity} · {w.status} · {formatDate(w.createdAt)}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            ) : null}
+
+            {/* Resolve form — open only */}
+            {selected.status === 'open' ? (
+              <View style={styles.section}>
+                <Text style={styles.sectionLabel}>Resolve</Text>
+
+                {actionError ? (
+                  <View style={styles.errorBanner}>
+                    <Text style={styles.errorText}>⚠ {actionError}</Text>
+                  </View>
+                ) : null}
+
+                <View style={styles.resRow}>
+                  {(['dismiss', 'suspend', 'ban'] as Resolution[]).map((r) => (
+                    <TouchableOpacity
+                      key={r}
+                      style={[styles.resPill, resolution === r && styles.resPillActive]}
+                      onPress={() => { setResolution(r); setActionError(null); }}
+                      accessibilityRole="button"
+                      accessibilityLabel={r}
+                    >
+                      <Text
+                        style={[
+                          styles.resPillText,
+                          resolution === r && styles.resPillTextActive,
+                        ]}
+                      >
+                        {r.charAt(0).toUpperCase() + r.slice(1)}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <AppInput
+                  label="Note (required)"
+                  value={note}
+                  onChangeText={(v) => { setNote(v); setNoteError(''); }}
+                  placeholder="Explain your decision…"
+                  error={noteError}
+                />
+
+                <AppButton
+                  label="Confirm Resolution"
+                  onPress={handleResolve}
+                  loading={resolving}
+                  fullWidth
+                  variant={resolution === 'ban' ? 'danger' : 'primary'}
+                />
+              </View>
+            ) : (
+              <View style={styles.section}>
+                <Text style={styles.sectionLabel}>Resolution</Text>
+                <Text style={styles.sectionValue}>{selected.resolution}</Text>
+                {selected.note ? (
+                  <Text style={styles.sectionSub}>{selected.note}</Text>
+                ) : null}
+                {selected.resolvedByName ? (
+                  <Text style={styles.sectionSub}>By {selected.resolvedByName}</Text>
+                ) : null}
+              </View>
+            )}
+          </ScrollView>
+        ) : null}
+
+        {/* Confirm suspend / ban */}
+        <ConfirmModal
+          visible={!!confirmRes}
+          title={confirmRes === 'ban' ? 'Ban User' : 'Suspend User'}
+          message={
+            confirmRes === 'ban'
+              ? `Permanently ban ${selected?.userName}?`
+              : `Suspend ${selected?.userName}? They will not be able to log in.`
+          }
+          confirmLabel={confirmRes === 'ban' ? 'Ban' : 'Suspend'}
+          confirmVariant="danger"
+          onConfirm={() => {
+            const r = confirmRes!;
+            setConfirmRes(null);
+            void submitResolve(r);
+          }}
+          onCancel={() => setConfirmRes(null)}
+          loading={resolving}
+        />
+      </ScreenContainer>
+    );
+  }
+
   return (
     <ScreenContainer padHorizontal={false}>
 
@@ -222,163 +407,6 @@ export default function EscalationsScreen() {
           showsVerticalScrollIndicator={false}
         />
       )}
-
-      {/* ── Detail modal ── */}
-      <Modal
-        visible={!!selected || detailLoad}
-        animationType="slide"
-        onRequestClose={() => setSelected(null)}
-      >
-        <ScreenContainer>
-          {detailLoad ? (
-            <LoadingView message="Loading…" />
-          ) : selected ? (
-            <ScrollView
-              contentContainerStyle={styles.detail}
-              showsVerticalScrollIndicator={false}
-            >
-              {/* Header */}
-              <View style={styles.detailHeader}>
-                <Text style={styles.detailTitle}>Escalation</Text>
-                <TouchableOpacity
-                  onPress={() => setSelected(null)}
-                  accessibilityLabel="Close"
-                  accessibilityRole="button"
-                >
-                  <Ionicons name="close" size={24} color={Colors.textPrimary} />
-                </TouchableOpacity>
-              </View>
-
-              {/* User */}
-              <View style={styles.section}>
-                <Text style={styles.sectionLabel}>User</Text>
-                <Text style={styles.sectionValue}>{selected.userName}</Text>
-                <Text style={styles.sectionSub}>{selected.userEmail}</Text>
-                <StatusBadge status={selected.userStatus as BadgeStatus} />
-              </View>
-
-              {/* Reason */}
-              <View style={styles.section}>
-                <Text style={styles.sectionLabel}>Reason</Text>
-                <Text style={styles.sectionValue}>{selected.reason}</Text>
-                <Text style={styles.sectionSub}>Source: {selected.source}</Text>
-              </View>
-
-              {/* Related report */}
-              {selected.reportId ? (
-                <View style={styles.section}>
-                  <Text style={styles.sectionLabel}>Related Report</Text>
-                  <Text style={styles.sectionValue}>{selected.reportReason}</Text>
-                  {selected.reportDetails ? (
-                    <Text style={styles.sectionSub}>{selected.reportDetails}</Text>
-                  ) : null}
-                </View>
-              ) : null}
-
-              {/* Warnings */}
-              {selected.warnings && selected.warnings.length > 0 ? (
-                <View style={styles.section}>
-                  <Text style={styles.sectionLabel}>
-                    Warnings ({selected.warnings.length})
-                  </Text>
-                  {selected.warnings.map((w) => (
-                    <View
-                      key={w.id}
-                      style={[styles.warnRow, w.status === 'revoked' && styles.warnRevoked]}
-                    >
-                      <Text style={styles.warnReason}>{w.reason}</Text>
-                      <Text style={styles.warnMeta}>
-                        {w.severity} · {w.status} · {formatDate(w.createdAt)}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-              ) : null}
-
-              {/* Resolve form — open only */}
-              {selected.status === 'open' ? (
-                <View style={styles.section}>
-                  <Text style={styles.sectionLabel}>Resolve</Text>
-
-                  {actionError ? (
-                    <View style={styles.errorBanner}>
-                      <Text style={styles.errorText}>⚠ {actionError}</Text>
-                    </View>
-                  ) : null}
-
-                  <View style={styles.resRow}>
-                    {(['dismiss', 'suspend', 'ban'] as Resolution[]).map((r) => (
-                      <TouchableOpacity
-                        key={r}
-                        style={[styles.resPill, resolution === r && styles.resPillActive]}
-                        onPress={() => { setResolution(r); setActionError(null); }}
-                        accessibilityRole="button"
-                        accessibilityLabel={r}
-                      >
-                        <Text
-                          style={[
-                            styles.resPillText,
-                            resolution === r && styles.resPillTextActive,
-                          ]}
-                        >
-                          {r.charAt(0).toUpperCase() + r.slice(1)}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-
-                  <AppInput
-                    label="Note (required)"
-                    value={note}
-                    onChangeText={(v) => { setNote(v); setNoteError(''); }}
-                    placeholder="Explain your decision…"
-                    error={noteError}
-                  />
-
-                  <AppButton
-                    label="Confirm Resolution"
-                    onPress={handleResolve}
-                    loading={resolving}
-                    fullWidth
-                    variant={resolution === 'ban' ? 'danger' : 'primary'}
-                  />
-                </View>
-              ) : (
-                <View style={styles.section}>
-                  <Text style={styles.sectionLabel}>Resolution</Text>
-                  <Text style={styles.sectionValue}>{selected.resolution}</Text>
-                  {selected.note ? (
-                    <Text style={styles.sectionSub}>{selected.note}</Text>
-                  ) : null}
-                  {selected.resolvedByName ? (
-                    <Text style={styles.sectionSub}>By {selected.resolvedByName}</Text>
-                  ) : null}
-                </View>
-              )}
-            </ScrollView>
-          ) : null}
-        </ScreenContainer>
-      </Modal>
-
-      {/* Confirm suspend / ban */}
-      <ConfirmModal
-        visible={!!confirmRes}
-        title={confirmRes === 'ban' ? 'Ban User' : 'Suspend User'}
-        message={
-          confirmRes === 'ban'
-            ? `Permanently ban ${selected?.userName}?`
-            : `Suspend ${selected?.userName}? They will not be able to log in.`
-        }
-        confirmLabel={confirmRes === 'ban' ? 'Ban' : 'Suspend'}
-        confirmVariant="danger"
-        onConfirm={() => {
-          const r = confirmRes!;
-          setConfirmRes(null);
-          void submitResolve(r);
-        }}
-        onCancel={() => setConfirmRes(null)}
-        loading={resolving}
-      />
     </ScreenContainer>
   );
 }
@@ -453,7 +481,7 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: Typography.semiBold,
   },
-  detail: { gap: Spacing.base, paddingBottom: Spacing['3xl'] },
+  detail: { gap: Spacing.base },
   detailHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
