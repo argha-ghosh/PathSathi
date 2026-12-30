@@ -19,7 +19,12 @@ export const IS_REAL_API = API_BASE_URL.length > 0;
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
   timeout: 15_000,
-  headers: { 'Content-Type': 'application/json' },
+  headers: {
+    'Content-Type': 'application/json',
+    // Free ngrok addresses show browsers a warning page instead of our API.
+    // This header skips it (needed by the desktop web build in the demo).
+    'ngrok-skip-browser-warning': 'true',
+  },
 });
 
 // ── Token helpers ─────────────────────────────────────────────────

@@ -32,6 +32,13 @@ export default function ProfileStackLayout() {
           headerShown: true,
         }}
       />
+      <Stack.Screen
+        name="reports"
+        options={{
+          title: 'Reports',
+          headerShown: true,
+        }}
+      />
     </Stack>
   );
 }

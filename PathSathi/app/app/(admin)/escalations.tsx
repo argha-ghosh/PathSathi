@@ -2,12 +2,14 @@
 // EscalationsScreen — admin inbox for open and resolved escalations.
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { useFocusEffect } from 'expo-router';
 import {
   View, Text, FlatList, TouchableOpacity,
   StyleSheet, Modal, ScrollView,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient, ApiError } from '../../services/api';
+import { useEscalationCount } from '../../context/escalationCount';
 import ScreenContainer from '../../components/admin/ScreenContainer';
 import LoadingView    from '../../components/admin/LoadingView';
 import ErrorView      from '../../components/admin/ErrorView';
@@ -58,7 +60,7 @@ function formatDate(iso: string) {
 export default function EscalationsScreen() {
   const [tab,         setTab]         = useState<EscStatus>('open');
   const [items,       setItems]       = useState<Escalation[]>([]);
-  const [openCount,   setOpenCount]   = useState(0);
+  const { openCount, refreshCount } = useEscalationCount();
   const [loading,     setLoading]     = useState(true);
   const [error,       setError]       = useState<string | null>(null);
   const [selected,    setSelected]    = useState<Escalation | null>(null);
@@ -86,25 +88,17 @@ export default function EscalationsScreen() {
       );
       if (!mountedRef.current) return;
       setItems(data);
-      if (status === 'open') setOpenCount(data.length);
+      refreshCount(); // keep the tab badge in step with the list
     } catch (err) {
       if (mountedRef.current)
         setError(err instanceof Error ? err.message : 'Failed to load escalations.');
     } finally {
       if (mountedRef.current) setLoading(false);
     }
-  }, []);
+  }, [refreshCount]);
 
-  useEffect(() => {
-    void fetchList(tab);
-    // Keep badge accurate when viewing resolved tab
-    if (tab === 'resolved') {
-      apiClient
-        .get<Escalation[]>('/api/admin/escalations', { params: { status: 'open' } })
-        .then(({ data }) => { if (mountedRef.current) setOpenCount(data.length); })
-        .catch(() => {});
-    }
-  }, [tab, fetchList]);
+  // Reload each time the tab is opened, so new cases show up.
+  useFocusEffect(useCallback(() => { void fetchList(tab); }, [tab, fetchList]));
 
   async function openDetail(item: Escalation) {
     setDetailLoad(true);
@@ -147,7 +141,6 @@ export default function EscalationsScreen() {
       if (!mountedRef.current) return;
       setSelected(null);
       void fetchList(tab);
-      if (tab === 'open') setOpenCount((c) => Math.max(0, c - 1));
     } catch (err) {
       if (mountedRef.current)
         setActionError(err instanceof ApiError ? err.message : 'Failed to resolve.');

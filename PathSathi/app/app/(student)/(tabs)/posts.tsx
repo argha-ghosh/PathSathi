@@ -12,7 +12,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -25,6 +24,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { confirmAction } from '../../../utils/confirm';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -87,37 +87,27 @@ export default function MyPostsScreen() {
   }
 
   function confirmDelete(post: StudentTuitionPost) {
-    Alert.alert(
-      'Delete this post?',
-      'This cannot be undone. The post and all its applications will be removed.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Delete',
-          style: 'destructive',
-          onPress: () => { void remove(post.id); },
-        },
-      ],
-    );
+    confirmAction({
+      title: 'Delete this post?',
+      message: 'This cannot be undone. The post and all its applications will be removed.',
+      confirmText: 'Delete',
+      destructive: true,
+      onConfirm: () => { void remove(post.id); },
+    });
   }
 
   // Closing/reopening a post changes who can apply — confirm first.
   function confirmPostStatus(post: StudentTuitionPost, next: 'open' | 'closed') {
     const verb = next === 'closed' ? 'Close' : 'Reopen';
-    Alert.alert(
-      `${verb} this post?`,
-      next === 'closed'
+    confirmAction({
+      title: `${verb} this post?`,
+      message: next === 'closed'
         ? 'Tutors will no longer be able to apply to this requirement.'
         : 'Tutors will be able to apply to this requirement again.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: verb,
-          style: next === 'closed' ? 'destructive' : 'default',
-          onPress: () => { void setPostStatus(post.id, next); },
-        },
-      ],
-    );
+      confirmText: verb,
+      destructive: next === 'closed',
+      onConfirm: () => { void setPostStatus(post.id, next); },
+    });
   }
 
   // Accepting a tutor closes the post and rejects the other applicants,
@@ -129,14 +119,13 @@ export default function MyPostsScreen() {
     const message = next === 'accepted'
       ? 'Accepting this tutor closes your post and rejects your other pending applicants. This cannot be undone here.'
       : 'The tutor will no longer be able to apply to this post.';
-    Alert.alert(title, message, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: next === 'accepted' ? 'Accept' : 'Reject',
-        style: 'destructive',
-        onPress: () => { void decideApplication(app.id, next); },
-      },
-    ]);
+    confirmAction({
+      title,
+      message,
+      confirmText: next === 'accepted' ? 'Accept' : 'Reject',
+      destructive: true,
+      onConfirm: () => { void decideApplication(app.id, next); },
+    });
   }
 
   function openApplicants(post: StudentTuitionPost) {

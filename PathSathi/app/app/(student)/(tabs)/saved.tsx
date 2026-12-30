@@ -6,7 +6,6 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -15,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { confirmAction } from '../../../utils/confirm';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -40,18 +40,13 @@ export default function SavedTutorsScreen() {
 
   // Removing a saved tutor is destructive, so ask first.
   function confirmRemove(tutor: TutorProfilePublic) {
-    Alert.alert(
-      'Remove saved tutor',
-      `Remove ${tutor.name} from your saved tutors?`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: () => { void unsave(tutor.id); },
-        },
-      ],
-    );
+    confirmAction({
+      title: 'Remove saved tutor',
+      message: `Remove ${tutor.name} from your saved tutors?`,
+      confirmText: 'Remove',
+      destructive: true,
+      onConfirm: () => { void unsave(tutor.id); },
+    });
   }
 
   return (

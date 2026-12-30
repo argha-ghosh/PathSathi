@@ -163,7 +163,7 @@ export type ReportStatus = 'open' | 'actioned' | 'dismissed' | 'escalated';
 
 export interface Report {
   id: string;
-  targetType: 'user';
+  targetType: 'user' | 'post'; // a tutor, or a tuition post (reported by a tutor)
   targetId: string;
   reason: ReportReason;
   details: string | null;
@@ -172,7 +172,7 @@ export interface Report {
 }
 
 export interface CreateReportPayload {
-  targetType: 'user';
+  targetType: 'user' | 'post';
   targetId: string;
   reason: ReportReason;
   details?: string;

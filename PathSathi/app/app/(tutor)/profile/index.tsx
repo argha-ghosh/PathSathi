@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import React from 'react';
+import React, { useState } from 'react';
 import {
-    Alert,
+    ActivityIndicator,
     ScrollView,
     StatusBar,
     StyleSheet,
@@ -17,6 +17,7 @@ import { LoadingState } from '../../../components/tutor/LoadingState';
 import { VerificationBadge } from '../../../components/tutor/VerificationBadge';
 import { useAuth } from '../../../context/AuthContext';
 import { checkProfileIncomplete } from '../../../hooks/useTutorProfile';
+import { confirmAction } from '../../../utils/confirm';
 import { formatSalary } from '../../../utils/format';
 
 import {
@@ -35,8 +36,12 @@ export default function ProfileScreen() {
     profileLoading: loading,
     profileError: error,
     refetchProfile: refetch,
+    saveProfile,
+    saving,
+    saveError,
     logout,
   } = useAuth();
+  const [resubmitFailed, setResubmitFailed] = useState(false);
 
 
   if (loading) return <LoadingState message="Loading profile…" />;
@@ -50,6 +55,22 @@ export default function ProfileScreen() {
   if (!data) return null;
 
   const incomplete = checkProfileIncomplete(data);
+
+  // Saving a rejected profile makes the server set it back to "pending", which
+  // puts it in the moderator's queue again (PUT /api/tutors/me/profile).
+  function handleResubmit() {
+    if (!data || saving) return;
+    const { id: _id, verification: _verification, ...profile } = data;
+    confirmAction({
+      title: 'Re-submit for Verification',
+      message: 'Have you fixed what the moderator asked for? Your profile will be reviewed again.',
+      confirmText: 'Re-submit',
+      onConfirm: () => {
+        setResubmitFailed(false);
+        void saveProfile(profile).then((ok) => setResubmitFailed(!ok));
+      },
+    });
+  }
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -116,58 +137,36 @@ export default function ProfileScreen() {
           <View style={styles.badgeRow}>
             <VerificationBadge status={data.verification.status} />
           </View>
-          {(data.verification.status === 'rejected' ||
-            data.verification.status === 'pending') &&
-            !incomplete && (
-              <TouchableOpacity
-                style={[
-                  styles.verifyButton,
-                  data.verification.status === 'rejected' &&
-                    styles.verifyButtonRejected,
-                ]}
-                onPress={() => {
-                  Alert.alert(
-                    'Submit for Verification',
-                    'Your profile will be reviewed by our team. This usually takes 1–2 business days.',
-                    [
-                      { text: 'Cancel', style: 'cancel' },
-                      {
-                        text: 'Submit',
-                        onPress: () =>
-                          Alert.alert(
-                            'Submitted!',
-                            'Your profile has been submitted for verification.',
-                          ),
-                      },
-                    ],
-                  );
-                }}
-                activeOpacity={0.85}
-                accessibilityLabel="Submit profile for verification"
-                accessibilityRole="button"
-              >
-                <Ionicons
-                  name="shield-checkmark-outline"
-                  size={15}
-                  color={
-                    data.verification.status === 'rejected'
-                      ? Colors.rejected
-                      : Colors.primary
-                  }
-                />
-                <Text
-                  style={[
-                    styles.verifyButtonText,
-                    data.verification.status === 'rejected' &&
-                      styles.verifyButtonTextRejected,
-                  ]}
-                >
-                  {data.verification.status === 'rejected'
-                    ? 'Re-submit for Verification'
-                    : 'Submit for Verification'}
-                </Text>
-              </TouchableOpacity>
-            )}
+          {data.verification.status === 'pending' && !incomplete && (
+            <Text style={styles.pendingNote}>
+              Your profile is waiting for a moderator to review it.
+            </Text>
+          )}
+          {data.verification.status === 'rejected' && !incomplete && (
+            <TouchableOpacity
+              style={[styles.verifyButton, styles.verifyButtonRejected]}
+              onPress={handleResubmit}
+              disabled={saving}
+              activeOpacity={0.85}
+              accessibilityLabel="Re-submit profile for verification"
+              accessibilityRole="button"
+              accessibilityState={{ disabled: saving, busy: saving }}
+            >
+              {saving ? (
+                <ActivityIndicator size="small" color={Colors.rejected} />
+              ) : (
+                <Ionicons name="shield-checkmark-outline" size={15} color={Colors.rejected} />
+              )}
+              <Text style={[styles.verifyButtonText, styles.verifyButtonTextRejected]}>
+                Re-submit for Verification
+              </Text>
+            </TouchableOpacity>
+          )}
+          {resubmitFailed && (
+            <Text style={styles.resubmitError} accessibilityRole="alert">
+              {saveError ?? 'Could not re-submit. Please try again.'}
+            </Text>
+          )}
           {data.verification.status === 'rejected' &&
             data.verification.reason && (
               <RejectionBox reason={data.verification.reason} />
@@ -183,6 +182,18 @@ export default function ProfileScreen() {
           >
             <Ionicons name="document-attach-outline" size={16} color={Colors.primary} />
             <Text style={styles.documentsButtonText}>Verification Documents</Text>
+            <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
+          </TouchableOpacity>
+          {/* Tuition posts I reported, and what the moderators decided */}
+          <TouchableOpacity
+            style={styles.documentsButton}
+            onPress={() => router.push('/(tutor)/profile/reports')}
+            activeOpacity={0.85}
+            accessibilityLabel="My Reports"
+            accessibilityRole="button"
+          >
+            <Ionicons name="flag-outline" size={16} color={Colors.primary} />
+            <Text style={styles.documentsButtonText}>My Reports</Text>
             <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
           </TouchableOpacity>
         </View>
@@ -408,6 +419,16 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: Colors.border,
     backgroundColor: Colors.surface,
+  },
+  pendingNote: {
+    fontSize: Typography.sm,
+    color: Colors.textSecondary,
+    marginTop: Spacing.xs,
+  },
+  resubmitError: {
+    fontSize: Typography.sm,
+    color: Colors.error,
+    marginTop: Spacing.xs,
   },
   verifyButton: {
     flexDirection: 'row',

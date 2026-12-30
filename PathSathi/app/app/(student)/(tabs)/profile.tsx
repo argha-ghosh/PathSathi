@@ -13,6 +13,7 @@ import {
   Alert,
   Image,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -21,6 +22,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { showMessage } from '../../../utils/confirm';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -31,6 +33,14 @@ import { getMyPosts } from '../../../services/studentApi';
 import {Colors, Radius, Shadow, Spacing, TouchTarget, Typography,} from '../../../constants/theme';
 import { getInitials } from '../../../utils/format';
 import { useFocusEffect } from 'expo-router';
+
+const PHOTO_OPTIONS: ImagePicker.ImagePickerOptions = {
+  mediaTypes: ['images'],
+  allowsEditing: true,
+  aspect: [1, 1],
+  quality: 0.3, // keep the base64 small — same reason as lab §3.2
+  base64: true,
+};
 
 export default function StudentProfileScreen() {
   const { user, logout, refreshUser } = useAuth();
@@ -53,72 +63,55 @@ export default function StudentProfileScreen() {
   // ── Photo picker ─────────────────────────────────────────────────
   // Opens an Alert with two choices: camera or gallery.
   // Follows the Week 9 lab permission model exactly.
-  async function handleChangePhoto() {
-    Alert.alert(
-      'Profile Photo',
-      'Choose how to set your photo',
-      [
-        {
-          text: 'Take Photo',
-          onPress: async () => {
-            // 1. Ask at the moment of need — only when the user taps
-            const { status } = await ImagePicker.requestCameraPermissionsAsync();
+  function handleChangePhoto() {
+    // The desktop web build has no choice dialog, so it opens the file picker.
+    if (Platform.OS === 'web') {
+      void chooseFromGallery();
+      return;
+    }
+    Alert.alert('Profile Photo', 'Choose how to set your photo', [
+      { text: 'Take Photo', onPress: () => { void takePhoto(); } },
+      { text: 'Choose from Gallery', onPress: () => { void chooseFromGallery(); } },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }
 
-            if (status === 'denied') {
-              // Denied: explain and carry on without crashing
-              Alert.alert(
-                'Camera permission needed',
-                'Allow camera access for PathSathi in your device Settings to take a profile photo.',
-              );
-              return;
-            }
-            if (status !== 'granted') return; // undetermined edge case
+  async function takePhoto() {
+    // 1. Ask at the moment of need — only when the user taps
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
 
-            const result = await ImagePicker.launchCameraAsync({
-              mediaTypes: ['images'],
-              allowsEditing: true,
-              aspect: [1, 1],
-              quality: 0.3,         // keep the base64 small — same reason as lab §3.2
-              base64: true,
-            });
+    if (status === 'denied') {
+      // Denied: explain and carry on without crashing
+      showMessage(
+        'Camera permission needed',
+        'Allow camera access for PathSathi in your device Settings to take a profile photo.',
+      );
+      return;
+    }
+    if (status !== 'granted') return; // undetermined edge case
 
-            if (!result.canceled && result.assets[0]?.base64) {
-              const dataUri = `data:image/jpeg;base64,${result.assets[0].base64}`;
-              await savePhoto(dataUri);
-            }
-          },
-        },
-        {
-          text: 'Choose from Gallery',
-          onPress: async () => {
-            const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    await saveResult(await ImagePicker.launchCameraAsync(PHOTO_OPTIONS));
+  }
 
-            if (status === 'denied') {
-              Alert.alert(
-                'Gallery permission needed',
-                'Allow photo library access for PathSathi in your device Settings to pick a profile photo.',
-              );
-              return;
-            }
-            if (status !== 'granted') return;
+  async function chooseFromGallery() {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
 
-            const result = await ImagePicker.launchImageLibraryAsync({
-              mediaTypes: ['images'],
-              allowsEditing: true,
-              aspect: [1, 1],
-              quality: 0.3,
-              base64: true,
-            });
+    if (status === 'denied') {
+      showMessage(
+        'Gallery permission needed',
+        'Allow photo library access for PathSathi in your device Settings to pick a profile photo.',
+      );
+      return;
+    }
+    if (status !== 'granted') return;
 
-            if (!result.canceled && result.assets[0]?.base64) {
-              const dataUri = `data:image/jpeg;base64,${result.assets[0].base64}`;
-              await savePhoto(dataUri);
-            }
-          },
-        },
-        { text: 'Cancel', style: 'cancel' },
-      ],
-    );
+    await saveResult(await ImagePicker.launchImageLibraryAsync(PHOTO_OPTIONS));
+  }
+
+  async function saveResult(result: ImagePicker.ImagePickerResult) {
+    if (!result.canceled && result.assets[0]?.base64) {
+      await savePhoto(`data:image/jpeg;base64,${result.assets[0].base64}`);
+    }
   }
 
   async function savePhoto(dataUri: string) {
@@ -131,7 +124,7 @@ export default function StudentProfileScreen() {
       });
       await refreshUser();   // pull the saved photo back into context
     } catch (err) {
-      Alert.alert('Error', err instanceof Error ? err.message : 'Failed to save photo.');
+      showMessage('Error', err instanceof Error ? err.message : 'Failed to save photo.');
     }
   }
 

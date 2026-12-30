@@ -2,21 +2,27 @@
 // Bottom-tab navigator for the Admin module.
 // Five tabs: Dashboard, Users, Moderators, Categories, Escalations.
 
-import React from 'react';
-import { View, Text, StyleSheet } from 'react-native';
-import { Tabs } from 'expo-router';
+import React, { useEffect } from 'react';
+import { Tabs, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Typography } from '../../constants/theme';
+import { EscalationCountProvider, useEscalationCount } from '../../context/escalationCount';
 
-function EscalationTabIcon({ color, size }: { color: string; size: number }) {
+export default function AdminLayout() {
   return (
-    <View>
-      <Ionicons name="warning-outline" size={size} color={color} />
-    </View>
+    <EscalationCountProvider>
+      <AdminTabs />
+    </EscalationCountProvider>
   );
 }
 
-export default function AdminTabsLayout() {
+function AdminTabs() {
+  const { openCount, refreshCount } = useEscalationCount();
+
+  // Count again whenever the admin moves to another screen.
+  const pathname = usePathname();
+  useEffect(() => { refreshCount(); }, [pathname, refreshCount]);
+
   return (
     <Tabs
       screenOptions={{
@@ -75,8 +81,11 @@ export default function AdminTabsLayout() {
         options={{
           title: 'Escalations',
           tabBarIcon: ({ color, size }) => (
-            <EscalationTabIcon color={color} size={size} />
+            <Ionicons name="warning-outline" size={size} color={color} />
           ),
+          // Number of open cases; no badge when there are none
+          tabBarBadge: openCount > 0 ? openCount : undefined,
+          tabBarAccessibilityLabel: `Escalations, ${openCount} open`,
         }}
       />
       {/* announcements is not a tab — it opens from the Dashboard button */}
@@ -88,22 +97,3 @@ export default function AdminTabsLayout() {
   );
 }
 
-const styles = StyleSheet.create({
-  tabBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -6,
-    backgroundColor: Colors.error,
-    borderRadius: 8,
-    minWidth: 16,
-    height: 16,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 2,
-  },
-  tabBadgeText: {
-    fontSize: 9,
-    color: '#fff',
-    fontWeight: '700',
-  },
-});

@@ -3,7 +3,6 @@ import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import React, { useCallback, useEffect, useRef } from 'react';
 import {
     ActivityIndicator,
-    Alert,
     ScrollView,
     StyleSheet,
     Text,
@@ -12,6 +11,9 @@ import {
     View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { ReportModal } from '../../../components/student/ReportModal';
+import { useMyReports } from '../../../hooks/useMyReports';
+import { confirmAction } from '../../../utils/confirm';
 import { ErrorState } from '../../../components/tutor/ErrorState';
 import { LoadingState } from '../../../components/tutor/LoadingState';
 import { StatusBadge } from '../../../components/tutor/StatusBadge';
@@ -45,6 +47,9 @@ export default function TuitionDetailScreen() {
     withdrawError,
     withdraw,
   } = useApply(id);
+
+  const reportHook = useMyReports();
+  const [reportVisible, setReportVisible] = React.useState(false);
 
   const [message,      setMessage]      = React.useState('');
   const [messageError, setMessageError] = React.useState<string | null>(null);
@@ -85,18 +90,13 @@ export default function TuitionDetailScreen() {
   // ── Withdraw handler — asks for confirmation first ──────────────────────
   const handleWithdraw = useCallback(() => {
     if (!existingApplication || withdrawing) return;
-    Alert.alert(
-      'Withdraw Application',
-      'Are you sure you want to withdraw this application? You can apply again afterwards.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Withdraw',
-          style: 'destructive',
-          onPress: () => { void withdraw(); },
-        },
-      ],
-    );
+    confirmAction({
+      title: 'Withdraw Application',
+      message: 'Are you sure you want to withdraw this application? You can apply again afterwards.',
+      confirmText: 'Withdraw',
+      destructive: true,
+      onConfirm: () => { void withdraw(); },
+    });
   }, [existingApplication, withdrawing, withdraw]);
 
   // ── Render guards ────────────────────────────────────────────────────────
@@ -154,6 +154,16 @@ export default function TuitionDetailScreen() {
           <Text style={styles.heroTitle}>{post.title}</Text>
           <Text style={styles.heroGuardian}>Posted by {post.guardianName}</Text>
           <Text style={styles.heroDate}>{formatDate(post.createdAt)}</Text>
+          <TouchableOpacity
+            style={styles.reportButton}
+            onPress={() => setReportVisible(true)}
+            activeOpacity={0.8}
+            accessibilityLabel="Report this post"
+            accessibilityRole="button"
+          >
+            <Ionicons name="flag-outline" size={16} color={Colors.rejected} />
+            <Text style={styles.reportButtonText}>Report this post</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Details */}
@@ -204,6 +214,17 @@ export default function TuitionDetailScreen() {
           )}
         </View>
       </ScrollView>
+
+      <ReportModal
+        visible={reportVisible}
+        tutorName="this post"
+        submitting={reportHook.submitting}
+        submitError={reportHook.submitError}
+        onClose={() => { setReportVisible(false); reportHook.clearSubmitError(); }}
+        onSubmit={(reason, details) =>
+          reportHook.submit({ targetType: 'post', targetId: post.id, reason, details })
+        }
+      />
     </SafeAreaView>
   );
 }
@@ -364,6 +385,18 @@ function AlreadyAppliedSection({
 
 // ── Styles ────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
+  reportButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: Spacing.xs,
+    minHeight: TouchTarget,
+  },
+  reportButtonText: {
+    fontSize: Typography.sm,
+    fontWeight: Typography.semiBold,
+    color: Colors.rejected,
+  },
   safe:            { flex: 1, backgroundColor: Colors.background },
   scroll:          { flex: 1 },
   scrollContent:   { paddingBottom: Spacing['4xl'] },
