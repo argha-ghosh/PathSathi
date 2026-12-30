@@ -1,6 +1,3 @@
-// app/(auth)/login.tsx
-// Login screen — email + password only. Role is determined by the server.
-
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState, useEffect } from 'react';
@@ -48,7 +45,7 @@ export default function LoginScreen() {
     } else if (user.role === 'tutor') {
       router.replace('/(tutor)/board' as never);
     } else if (user.role === 'moderator') {
-      router.replace('/moderator/dashboard' as never);
+      router.replace('/moderator' as never);
     } else {
       router.replace('/(student)/home' as never);
     }
