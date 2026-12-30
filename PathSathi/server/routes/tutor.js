@@ -327,7 +327,8 @@ function formatPost(row) {
   return {
     id:           row.id,
     title:        row.title,
-    subject:      row.subject,
+    subject:      row.subject,          // first subject (older apps read this)
+    subjects:     row.subjects,
     classLevel:   row.class_level,
     area:         row.area,
     salary:       Number(row.salary),
@@ -345,7 +346,7 @@ function formatPost(row) {
 // Returns open posts only, newest first.
 // Query params (all optional):
 //   search      – matches title, subject or area (case-insensitive)
-//   subject     – exact match
+//   subject     – posts that include this subject
 //   classLevel  – exact match
 //   area        – exact match
 //   minSalary   – inclusive lower bound
@@ -416,15 +417,17 @@ router.get(
         const term = `%${String(req.query.search).trim()}%`;
         params.push(term);
         const n = params.length;
-        // All three columns checked against the same value.
+        // Title, every subject in the list, and area checked against the same value.
         // We push only one parameter and reference it three times.
         conditions.push(
-          `(tp.title ILIKE $${n} OR tp.subject ILIKE $${n} OR tp.area ILIKE $${n})`
+          `(tp.title ILIKE $${n}
+            OR EXISTS (SELECT 1 FROM unnest(tp.subjects) s WHERE s ILIKE $${n})
+            OR tp.area ILIKE $${n})`
         );
       }
 
       if (req.query.subject) {
-        addParam(`tp.subject = ?`,     String(req.query.subject));
+        addParam(`? = ANY(tp.subjects)`, String(req.query.subject));
       }
       if (req.query.classLevel) {
         addParam(`tp.class_level = ?`, String(req.query.classLevel));
@@ -462,6 +465,7 @@ router.get(
            tp.id,
            tp.title,
            tp.subject,
+           tp.subjects,
            tp.class_level,
            tp.area,
            tp.salary,
@@ -502,6 +506,7 @@ router.get(
            tp.id,
            tp.title,
            tp.subject,
+           tp.subjects,
            tp.class_level,
            tp.area,
            tp.salary,
@@ -571,6 +576,7 @@ router.post(
            tp.id,
            tp.title,
            tp.subject,
+           tp.subjects,
            tp.class_level,
            tp.area,
            tp.salary,
@@ -675,6 +681,7 @@ router.get(
            tp.id          AS p_id,
            tp.title       AS p_title,
            tp.subject     AS p_subject,
+           tp.subjects    AS p_subjects,
            tp.class_level AS p_class_level,
            tp.area        AS p_area,
            tp.salary      AS p_salary,
@@ -704,6 +711,7 @@ router.get(
           id:           row.p_id,
           title:        row.p_title,
           subject:      row.p_subject,
+          subjects:     row.p_subjects,
           class_level:  row.p_class_level,
           area:         row.p_area,
           salary:       row.p_salary,
@@ -1146,7 +1154,7 @@ router.put(
 //
 // A post is a candidate when:
 //   - it is open
-//   - its subject is one of my subjects (required)
+//   - at least one of its subjects is one of my subjects (required)
 //   - I have NOT applied to it yet (NOT EXISTS)
 //
 // Score (computed in SQL), one point each:
@@ -1169,7 +1177,7 @@ const RECOMMENDATION_FROM_WHERE = `
   JOIN users u            ON u.id = tp.student_id
   JOIN tutor_preferences p ON p.tutor_id = $1
   WHERE tp.status = 'open'
-    AND tp.subject = ANY(p.subjects)
+    AND tp.subjects && p.subjects
     AND NOT EXISTS (
       SELECT 1
       FROM applications a
@@ -1223,7 +1231,7 @@ router.get(
       // ── One page, scored and sorted in SQL ────────────────────────
       const { rows } = await pool.query(
         `SELECT
-           tp.id, tp.title, tp.subject, tp.class_level, tp.area, tp.salary,
+           tp.id, tp.title, tp.subject, tp.subjects, tp.class_level, tp.area, tp.salary,
            tp.days_per_week, tp.details, tp.status, tp.created_at,
            u.name AS guardian_name,
            (tp.class_level = ANY(p.class_levels))                       AS class_match,

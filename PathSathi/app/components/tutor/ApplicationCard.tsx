@@ -79,11 +79,15 @@ export function ApplicationCard({
       accessibilityRole="button"
       accessibilityLabel={`Application for ${post.title}`}
     >
-      {/* ── Header: subject badge (left) + status badge (right) ──
+      {/* ── Header: subject badges (left) + status badge (right) ──
           flexDirection: 'row' + justifyContent: 'space-between' (Week 2) */}
       <View style={styles.headerRow}>
-        <View style={styles.subjectBadge}>
-          <Text style={styles.subjectText}>{post.subject}</Text>
+        <View style={styles.subjectList}>
+          {post.subjects.map((subject) => (
+            <View key={subject} style={styles.subjectBadge}>
+              <Text style={styles.subjectText}>{subject}</Text>
+            </View>
+          ))}
         </View>
         {/* StatusBadge shows pending / accepted / rejected */}
         <StatusBadge status={application.status} />
@@ -182,6 +186,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  // flex: 1 leaves room for the text on the right; many subjects wrap to a new line
+  subjectList: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+    marginRight: Spacing.sm,
   },
   subjectBadge: {
     backgroundColor: Colors.primarySurface,

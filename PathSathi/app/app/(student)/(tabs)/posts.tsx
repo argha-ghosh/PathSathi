@@ -42,6 +42,7 @@ import {
   Colors, Radius, Shadow, Spacing, TouchTarget, Typography,
 } from '../../../constants/theme';
 import { FormField } from '../../../components/student/FormField';
+import { ChipSelect } from '../../../components/tutor/ChipSelect';
 import { getInitials, timeAgo } from '../../../utils/format';
 
 const TUTOR_GENDERS: TutorGender[] = ['Any', 'Male', 'Female'];
@@ -277,7 +278,7 @@ function PostCard({
       </View>
 
       <View style={cardStyles.metaRow}>
-        <MetaChip icon="book-outline" label={post.subject} />
+        <MetaChip icon="book-outline" label={post.subjects.join(', ')} />
         <MetaChip icon="school-outline" label={post.classLevel} />
         <MetaChip icon="location-outline" label={post.area} />
         {post.teachingMethod ? <MetaChip icon="desktop-outline" label={post.teachingMethod} /> : null}
@@ -477,9 +478,11 @@ function ApplicantsModal({
 // CreatePostModal
 // ---------------------------------------------------------------------------
 
+const MAX_SUBJECTS = 10; // same limit as the server
+
 interface CreatePostForm {
   title: string;
-  subject: string;
+  subjects: string[];
   classLevel: string;
   numberOfStudents: string;
   daysPerWeek: string;
@@ -491,9 +494,11 @@ interface CreatePostForm {
   description: string;
 }
 
+type FormErrors = Partial<Record<keyof CreatePostForm, string>>;
+
 const EMPTY_FORM: CreatePostForm = {
   title: '',
-  subject: '',
+  subjects: [],
   classLevel: '',
   numberOfStudents: '1',
   daysPerWeek: '3',
@@ -517,17 +522,29 @@ function CreatePostModal({
 }) {
   const { subjects, classLevels, loading: categoriesLoading, error: categoriesError, retry: retryCategories } = useCategories();
   const [form, setForm] = useState<CreatePostForm>(EMPTY_FORM);
-  const [errors, setErrors] = useState<Partial<CreatePostForm>>({});
+  const [errors, setErrors] = useState<FormErrors>({});
 
-  function set(key: keyof CreatePostForm, value: string) {
+  function set(key: Exclude<keyof CreatePostForm, 'subjects'>, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => ({ ...prev, [key]: undefined }));
   }
 
+  // Tap a subject to add it, tap it again to remove it.
+  function toggleSubject(subject: string) {
+    setForm((prev) => ({
+      ...prev,
+      subjects: prev.subjects.includes(subject)
+        ? prev.subjects.filter((s) => s !== subject)
+        : [...prev.subjects, subject],
+    }));
+    setErrors((prev) => ({ ...prev, subjects: undefined }));
+  }
+
   function validate(): boolean {
-    const e: Partial<CreatePostForm> = {};
+    const e: FormErrors = {};
     if (!form.title.trim() || form.title.trim().length < 5) e.title = 'Title must be at least 5 characters.';
-    if (!form.subject) e.subject = 'Choose a subject.';
+    if (form.subjects.length === 0) e.subjects = 'Choose at least one subject.';
+    if (form.subjects.length > MAX_SUBJECTS) e.subjects = `Choose at most ${MAX_SUBJECTS} subjects.`;
     if (!form.classLevel) e.classLevel = 'Choose a class level.';
     if (!form.area.trim()) e.area = 'Enter the tuition area.';
     const min = Number(form.minSalary);
@@ -544,7 +561,7 @@ function CreatePostModal({
     if (!validate()) return;
     const created = await create({
       title: form.title.trim(),
-      subject: form.subject,
+      subjects: form.subjects,
       classLevel: form.classLevel,
       area: form.area.trim(),
       daysPerWeek: parseInt(form.daysPerWeek, 10),
@@ -602,19 +619,27 @@ function CreatePostModal({
               </View>
             ) : (
               <>
-                <PickerRow
-                  label="Subject"
-                  options={subjects}
-                  loading={categoriesLoading}
-                  value={form.subject}
-                  onChange={(v) => set('subject', v)}
-                />
+                <View style={pickerStyles.wrapper}>
+                  <Text style={pickerStyles.label}>Subjects (choose one or more)</Text>
+                  {categoriesLoading ? (
+                    <ActivityIndicator size="small" color={Colors.primary} />
+                  ) : (
+                    <ChipSelect
+                      options={subjects}
+                      selected={form.subjects}
+                      onToggle={toggleSubject}
+                      error={errors.subjects}
+                      accessibilityHint="Choose one or more subjects for this tuition"
+                    />
+                  )}
+                </View>
                 <PickerRow
                   label="Class Level"
                   options={classLevels}
                   loading={categoriesLoading}
                   value={form.classLevel}
                   onChange={(v) => set('classLevel', v)}
+                  error={errors.classLevel}
                 />
               </>
             )}
@@ -681,13 +706,14 @@ function CreatePostModal({
 }
 
 function PickerRow<T extends string>({
-  label, options, loading, value, onChange,
+  label, options, loading, value, onChange, error,
 }: {
   label: string;
   options: readonly T[];
   loading?: boolean;
   value: T;
   onChange: (v: T) => void;
+  error?: string;
 }) {
   return (
     <View style={pickerStyles.wrapper}>
@@ -712,6 +738,7 @@ function PickerRow<T extends string>({
           ))}
         </ScrollView>
       )}
+      {error ? <Text style={pickerStyles.fieldError} accessibilityRole="alert">{error}</Text> : null}
     </View>
   );
 }
@@ -829,7 +856,7 @@ const chipStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
   },
-  text: { fontSize: Typography.xs, color: Colors.textSecondary },
+  text: { flexShrink: 1, fontSize: Typography.xs, color: Colors.textSecondary },
 });
 
 const modalStyles = StyleSheet.create({
@@ -920,6 +947,7 @@ const pickerStyles = StyleSheet.create({
   chipActive: { borderColor: Colors.primary, backgroundColor: Colors.primarySurface },
   chipText: { fontSize: Typography.sm, color: Colors.textSecondary },
   chipTextActive: { color: Colors.primary, fontWeight: Typography.semiBold },
+  fieldError: { fontSize: Typography.xs, color: Colors.error },
   errorRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm, marginBottom: Spacing.base },
   errorText: { flex: 1, fontSize: Typography.xs, color: Colors.error },
   retryText: { fontSize: Typography.xs, fontWeight: Typography.semiBold, color: Colors.primary },

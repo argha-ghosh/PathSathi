@@ -50,12 +50,16 @@ export function PostCard({ post, onPress, children, accessibilityExtra }: PostCa
       accessibilityRole="button"
       accessibilityLabel={`Tuition post: ${post.title}${accessibilityExtra ? `, ${accessibilityExtra}` : ''}`}
     >
-      {/* Header row: subject badge (left) + posted date (right)
+      {/* Header row: subject badges (left) + posted date (right)
           flexDirection: 'row' + justifyContent: 'space-between' puts them
           on opposite ends — the standard row-layout pattern from Week 2. */}
       <View style={styles.headerRow}>
-        <View style={styles.subjectBadge}>
-          <Text style={styles.subjectText}>{post.subject}</Text>
+        <View style={styles.subjectList}>
+          {post.subjects.map((subject) => (
+            <View key={subject} style={styles.subjectBadge}>
+              <Text style={styles.subjectText}>{subject}</Text>
+            </View>
+          ))}
         </View>
         <Text style={styles.date}>{formatDate(post.createdAt)}</Text>
       </View>
@@ -132,6 +136,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+  },
+  // flex: 1 leaves room for the text on the right; many subjects wrap to a new line
+  subjectList: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: Spacing.xs,
+    marginRight: Spacing.sm,
   },
   subjectBadge: {
     backgroundColor: Colors.primarySurface,

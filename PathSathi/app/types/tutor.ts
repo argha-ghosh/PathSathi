@@ -13,7 +13,7 @@ export type VerificationStatus = 'pending' | 'verified' | 'rejected';
 export interface TuitionPost {
   id: string;
   title: string;
-  subject: string;
+  subjects: string[];      // at least one
   classLevel: string;
   area: string;
   salary: number;
