@@ -5,12 +5,19 @@
 
 import type {
   DashboardStats,
+  DocumentDecisionResponse,
+  IssueWarningResponse,
   ModerationHistoryPage,
   ModerationReport,
   PendingTutor,
   ReportAction,
   ReportDecisionResponse,
   ReportFilters,
+  ReviewDocType,
+  ReviewDocument,
+  UserWarnings,
+  Warning,
+  WarningSeverity,
 } from '../types/moderation';
 import { ApiError, apiClient, IS_REAL_API } from './api';
 
@@ -96,5 +103,67 @@ export async function getModerationHistory(
   const { data } = await apiClient.get<ModerationHistoryPage>('/api/moderation/history', {
     params: { page, limit },
   });
+  return data;
+}
+
+// ── Warning (strike) system ───────────────────────────────────────
+
+// GET /api/moderation/users/:id/warnings
+export async function getUserWarnings(userId: string): Promise<UserWarnings> {
+  requireApiUrl();
+  const { data } = await apiClient.get<UserWarnings>(`/api/moderation/users/${userId}/warnings`);
+  return data;
+}
+
+// POST /api/moderation/warnings — the 3rd active warning also escalates the user.
+export async function issueWarning(
+  userId: string,
+  reason: string,
+  severity: WarningSeverity,
+): Promise<IssueWarningResponse> {
+  requireApiUrl();
+  const { data } = await apiClient.post<IssueWarningResponse>('/api/moderation/warnings', {
+    userId,
+    reason,
+    severity,
+  });
+  return data;
+}
+
+// PATCH /api/moderation/warnings/:id/revoke — 409 if already revoked.
+export async function revokeWarning(
+  warningId: string,
+): Promise<{ warning: Warning; activeWarnings: number }> {
+  requireApiUrl();
+  const { data } = await apiClient.patch<{ warning: Warning; activeWarnings: number }>(
+    `/api/moderation/warnings/${warningId}/revoke`,
+  );
+  return data;
+}
+
+// ── Document review ───────────────────────────────────────────────
+
+// GET /api/moderation/documents?status=pending&docType= — oldest first.
+export async function getPendingDocuments(
+  docType: ReviewDocType | null,
+): Promise<ReviewDocument[]> {
+  requireApiUrl();
+  const { data } = await apiClient.get<ReviewDocument[]>('/api/moderation/documents', {
+    params: { status: 'pending', ...(docType ? { docType } : {}) },
+  });
+  return data;
+}
+
+// PATCH /api/moderation/documents/:id — a comment is required to reject.
+export async function decideDocument(
+  documentId: string,
+  decision: 'approved' | 'rejected',
+  comment?: string,
+): Promise<DocumentDecisionResponse> {
+  requireApiUrl();
+  const { data } = await apiClient.patch<DocumentDecisionResponse>(
+    `/api/moderation/documents/${documentId}`,
+    { decision, ...(comment ? { comment } : {}) },
+  );
   return data;
 }

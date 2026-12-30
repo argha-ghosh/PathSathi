@@ -3,7 +3,6 @@ import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -33,6 +32,7 @@ import { useCategories, withSelected } from '../../../hooks/useCategories';
 // Areas, years and days stay fixed lists.
 import { AREAS, DAYS_OF_WEEK, YEARS } from '../../../mocks/options';
 import type { TutorProfile } from '../../../types/tutor';
+import { confirmAction } from '../../../utils/confirm';
 import {
   atLeastOne,
   maxLength,
@@ -174,18 +174,14 @@ export default function EditProfileScreen() {
   }
   function handleBack() {
     if (isDirty()) {
-      Alert.alert(
-        'Unsaved Changes',
-        'You have unsaved changes. Are you sure you want to go back?',
-        [
-          { text: 'Keep Editing', style: 'cancel' },
-          {
-            text: 'Discard',
-            style: 'destructive',
-            onPress: () => router.back(),
-          },
-        ],
-      );
+      confirmAction({
+        title: 'Unsaved Changes',
+        message: 'You have unsaved changes. Are you sure you want to go back?',
+        confirmText: 'Discard',
+        cancelText: 'Keep Editing',
+        destructive: true,
+        onConfirm: () => router.back(),
+      });
     } else {
       router.back();
     }
@@ -256,16 +252,18 @@ export default function EditProfileScreen() {
       router.back();
     }
   }
-  if (loading || values === null) {
-    return <LoadingState message="Loading profile…" />;
-  }
-
-  if (error) {
+  // Check the error first: if the first load fails there are no values yet, and
+  // the loading screen would stay forever instead of offering Retry.
+  if (error && !loading && values === null) {
     return (
       <SafeAreaView style={styles.safe} edges={['bottom']}>
         <ErrorState message={error} onRetry={refetch} />
       </SafeAreaView>
     );
+  }
+
+  if (loading || values === null) {
+    return <LoadingState message="Loading profile…" />;
   }
 
   return (

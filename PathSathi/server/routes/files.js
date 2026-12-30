@@ -8,7 +8,7 @@
 const path = require('path');
 const fs   = require('fs');
 const { Router } = require('express');
-const { resolveToken, USE_S3, UPLOADS_DIR } = require('../lib/storage');
+const { resolveToken, createCloudUrl, isSampleFile, USE_S3 } = require('../lib/storage');
 const { createError } = require('../lib/errorHandler');
 
 const router = Router();
@@ -20,25 +20,10 @@ router.get('/:token', async (req, res, next) => {
     return next(createError(404, 'NOT_FOUND', 'File link has expired or does not exist.'));
   }
 
-  if (USE_S3) {
-    // Generate a presigned GET URL and redirect
+  if (USE_S3 && !isSampleFile(entry.filePath)) {
+    // Send the phone to a short-lived cloud URL
     try {
-      const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
-      const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
-      const s3 = new S3Client({
-        region: process.env.AWS_REGION || 'ap-southeast-1',
-        endpoint: process.env.STORAGE_ENDPOINT,
-        credentials: {
-          accessKeyId: process.env.AWS_ACCESS_KEY_ID,
-          secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
-        },
-      });
-      const url = await getSignedUrl(
-        s3,
-        new GetObjectCommand({ Bucket: process.env.STORAGE_BUCKET, Key: entry.filePath }),
-        { expiresIn: 60 },
-      );
-      return res.redirect(url);
+      return res.redirect(await createCloudUrl(entry.filePath));
     } catch (err) {
       return next(err);
     }

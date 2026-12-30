@@ -11,7 +11,7 @@ import { useModeration } from '@/context/moderation';
 import { useReports } from '@/context/reports';
 import { ApiError } from '@/services/api';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -30,6 +30,11 @@ export default function ReportDetailsScreen() {
     useReports();
   const { refreshDashboard } = useModeration();
   const [submitError, setSubmitError] = useState('');
+
+  // Load the list here too, so the screen also works when opened directly.
+  useEffect(() => {
+    void refreshReports();
+  }, [refreshReports]);
 
   const report = reports.find((item) => item.id === id);
   const isSubmitting = Boolean(id && submittingId === id);
@@ -67,6 +72,12 @@ export default function ReportDetailsScreen() {
       </View>
     );
   }
+
+  // Only students and tutors can be warned, so only they have a warning page.
+  const warnableUserId =
+    report.targetUserRole === 'student' || report.targetUserRole === 'tutor'
+      ? report.targetUserId
+      : null;
 
   const canRemovePost =
     report.targetType === 'post' &&
@@ -172,6 +183,19 @@ export default function ReportDetailsScreen() {
             ) : null}
           </>
         )}
+
+        {warnableUserId ? (
+          <Pressable
+            style={styles.linkButton}
+            onPress={() =>
+              router.push({ pathname: '/moderator/users/[id]', params: { id: warnableUserId } })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`View warnings for ${report.targetUserName ?? 'this user'}`}
+          >
+            <Text style={styles.linkText}>View Warning History</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       {report.targetMissing && (
@@ -339,6 +363,16 @@ const styles = StyleSheet.create({
     fontSize: Typography.md,
     color: Colors.textPrimary,
     marginTop: 2,
+  },
+  linkButton: {
+    minHeight: TouchTarget,
+    justifyContent: 'center',
+    marginTop: Spacing.sm,
+  },
+  linkText: {
+    color: Colors.primary,
+    fontWeight: Typography.bold,
+    fontSize: Typography.md,
   },
   bodyText: {
     color: Colors.textSecondary,

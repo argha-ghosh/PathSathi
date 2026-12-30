@@ -12,7 +12,6 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
     ActivityIndicator,
-    Alert,
     Image,
     Linking,
     RefreshControl,
@@ -39,6 +38,7 @@ import { useDocumentPicker } from '../../../hooks/useDocumentPicker';
 import { useMyDocuments } from '../../../hooks/useMyDocuments';
 import { toFullFileUrl } from '../../../services/tutorApi';
 import type { DocType, PickedFile } from '../../../types/tutor';
+import { confirmAction } from '../../../utils/confirm';
 
 const DOC_TYPES: DocType[] = ['nid', 'student_id', 'certificate'];
 
@@ -70,14 +70,13 @@ export default function DocumentsScreen() {
   function handleDelete(id: string) {
     const doc = docs.documents.find((d) => d.id === id);
     if (!doc || docs.deletingId) return;
-    Alert.alert(
-      'Delete Document',
-      `Delete your ${DOC_TYPE_LABELS[doc.docType]}? You can upload it again later.`,
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Delete', style: 'destructive', onPress: () => { void docs.remove(id); } },
-      ],
-    );
+    confirmAction({
+      title: 'Delete Document',
+      message: `Delete your ${DOC_TYPE_LABELS[doc.docType]}? You can upload it again later.`,
+      confirmText: 'Delete',
+      destructive: true,
+      onConfirm: () => { void docs.remove(id); },
+    });
   }
 
   // ── Open a file — gets a fresh link if ours has expired ───────────────

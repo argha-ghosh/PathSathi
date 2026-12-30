@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { apiClient, ApiError } from '../../services/api';
+import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
 import ScreenContainer from '../../components/admin/ScreenContainer';
 import LoadingView    from '../../components/admin/LoadingView';
 import ErrorView      from '../../components/admin/ErrorView';
@@ -51,6 +52,8 @@ export default function AnnouncementsScreen() {
   const [audience,  setAudience]  = useState<Audience>('all');
   const [expiresAt, setExpiresAt] = useState('');
   const [formErrors, setFormErrors] = useState({ title: '', message: '', expiresAt: '' });
+
+  const keyboardHeight = useKeyboardHeight();
 
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -209,6 +212,8 @@ export default function AnnouncementsScreen() {
       {showForm && (
         <ScrollView
           style={styles.form}
+          // Extra space so the keyboard never hides the fields or the button
+          contentContainerStyle={{ paddingBottom: keyboardHeight }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
@@ -270,7 +275,7 @@ export default function AnnouncementsScreen() {
       )}
 
       {/* ── List ── */}
-      {loading ? (
+      {showForm ? null : loading ? (
         <LoadingView message="Loading announcements…" />
       ) : error ? (
         <ErrorView message={error} onRetry={fetchList} />
@@ -339,6 +344,7 @@ const styles = StyleSheet.create({
   },
   addBtnTextActive: { color: Colors.error },
   form: {
+    flex: 1, // the form takes the whole screen while it is open
     padding: Spacing.base,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,

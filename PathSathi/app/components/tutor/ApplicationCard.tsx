@@ -17,7 +17,6 @@ import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
     ActivityIndicator,
-    Alert,
     StyleSheet,
     Text,
     TouchableOpacity,
@@ -32,6 +31,7 @@ import {
     Typography,
 } from '../../constants/theme';
 import type { Application } from '../../types/tutor';
+import { confirmAction } from '../../utils/confirm';
 import { formatDate, formatSalary, truncate } from '../../utils/format';
 import { StatusBadge } from './StatusBadge';
 
@@ -59,21 +59,15 @@ export function ApplicationCard({
   // ---------------------------------------------------------------------------
   // Withdraw confirmation
   // ---------------------------------------------------------------------------
-  // Alert.alert() shows a native dialog before performing the destructive action.
-  // Same pattern as the "Remove Student" alert in Week 5's StudentDetail.
+  // confirmAction() asks first, on the phone and in the web build.
   function handleWithdraw() {
-    Alert.alert(
-      'Withdraw Application',
-      'Are you sure you want to withdraw this application? You can apply to this post again afterwards.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Withdraw',
-          style: 'destructive',         // renders in red on iOS
-          onPress: () => onWithdraw(application.id),
-        },
-      ],
-    );
+    confirmAction({
+      title: 'Withdraw Application',
+      message: 'Are you sure you want to withdraw this application? You can apply to this post again afterwards.',
+      confirmText: 'Withdraw',
+      destructive: true,
+      onConfirm: () => onWithdraw(application.id),
+    });
   }
 
   return (

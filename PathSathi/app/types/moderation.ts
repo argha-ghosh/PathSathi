@@ -6,6 +6,7 @@ export type TutorVerificationStatus = 'pending' | 'approved' | 'rejected';
 export interface DashboardStats {
   pendingVerifications: number;
   approvedTutors: number;
+  pendingDocuments: number;
   openReports: number;
   processedReports: number;
   escalatedCases: number;
@@ -66,14 +67,58 @@ export interface ModerationReport {
   createdAt: string;
 }
 
-export interface ReportWarningSummary {
+// ── Warning (strike) system ──────────────────────────────────────
+
+export type WarningSeverity = 'low' | 'medium' | 'high';
+
+export interface Warning {
   id: string;
   userId: string;
   moderatorId: string;
+  moderatorName: string | null;
   reason: string;
-  severity: 'low' | 'medium' | 'high';
+  severity: WarningSeverity;
   status: 'active' | 'revoked';
   createdAt: string;
+}
+
+// GET /api/moderation/users/:id/warnings
+export interface UserWarnings {
+  user: { id: string; name: string; email: string; role: string; status: string };
+  warnings: Warning[]; // newest first
+  activeCount: number;
+  hasOpenEscalation: boolean;
+}
+
+// POST /api/moderation/warnings
+export interface IssueWarningResponse {
+  warning: Warning;
+  activeWarnings: number;
+  escalated: boolean; // true when this warning opened a new case for the admin
+  escalationId: string | null;
+}
+
+// ── Document review ──────────────────────────────────────────────
+
+export type ReviewDocType = 'nid' | 'student_id' | 'certificate';
+
+export interface ReviewDocument {
+  id: string;
+  tutorId: string;
+  tutorName: string;
+  tutorEmail: string;
+  tutorVerified: boolean;
+  docType: ReviewDocType;
+  status: 'pending' | 'approved' | 'rejected';
+  reviewComment: string | null;
+  uploadedAt: string;
+  fileKind: 'image' | 'pdf';
+  fileUrl: string; // short-lived link, 15 minutes
+}
+
+export interface DocumentDecisionResponse {
+  document: ReviewDocument;
+  tutorVerified: boolean;
 }
 
 export interface ReportEscalationSummary {
@@ -89,7 +134,10 @@ export interface ReportEscalationSummary {
 export interface ReportDecisionResponse {
   report: ModerationReport;
   action: string;
-  warning?: ReportWarningSummary;
+  // Only for "warn" (same fields as POST /warnings)
+  warning?: Warning;
+  activeWarnings?: number;
+  escalated?: boolean;
   escalation?: ReportEscalationSummary;
 }
 

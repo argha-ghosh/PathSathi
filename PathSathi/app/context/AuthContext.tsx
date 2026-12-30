@@ -12,7 +12,7 @@ import type { AuthUser } from '../services/authApi';
 import type { TutorProfile } from '../types/tutor';
 
 // Real API
-import { apiClient, clearAuthToken, IS_REAL_API, setAuthToken } from '../services/api';
+import { ApiError, apiClient, clearAuthToken, IS_REAL_API, setAuthToken } from '../services/api';
 
 // Mock fallbacks (used only when IS_REAL_API === false)
 import { setCurrentUserId } from '../mocks/authStore';
@@ -132,7 +132,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               };
               if (mountedRef.current) dispatch({ type: 'RESTORE', user: freshUser });
               return;
-            } catch {
+            } catch (err) {
+              // Server unreachable or failing: the token may still be good, so
+              // stay signed in. Each screen shows its own error with Retry.
+              const refused = err instanceof ApiError && [401, 403, 404].includes(err.status);
+              if (!refused) {
+                if (mountedRef.current) dispatch({ type: 'RESTORE', user: restored });
+                return;
+              }
               // Token expired or user banned — force log-out
               clearAuthToken();
               await AsyncStorage.multiRemove([SESSION_KEY, TOKEN_KEY]);
@@ -157,12 +164,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // ── Persist user on change ────────────────────────────────────
   useEffect(() => {
+    if (authLoading) return; // not restored yet: do not erase the saved user
     if (user) {
       void AsyncStorage.setItem(SESSION_KEY, JSON.stringify(user));
     } else {
       void AsyncStorage.removeItem(SESSION_KEY);
     }
-  }, [user]);
+  }, [user, authLoading]);
 
   // ── Load tutor profile ────────────────────────────────────────
   const fetchProfile = useCallback(async () => {

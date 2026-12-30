@@ -25,7 +25,7 @@ export default function AnnouncementBanner(_props: Props): React.ReactElement | 
   useEffect(() => {
     apiClient
       .get<Announcement[]>('/api/announcements')
-      .then(({ data }) => setItems(data))
+      .then(({ data }) => setItems(Array.isArray(data) ? data : []))
       .catch(() => {}); // show nothing if loading fails
   }, []);
 

@@ -1,5 +1,6 @@
 // app/(student)/reports.tsx
 // My Reports screen — GET /api/reports/mine, newest first.
+// Also used by tutors (Profile → My Reports) for the posts they reported.
 // Shows status badges: Open (amber), Actioned (green), Dismissed (slate),
 // Escalated (indigo). Pull-to-refresh supported.
 
@@ -73,7 +74,7 @@ export default function MyReportsScreen() {
           <Ionicons name="flag-outline" size={48} color={Colors.textTertiary} />
           <Text style={styles.emptyTitle}>No reports yet</Text>
           <Text style={styles.emptySub}>
-            Reports you file from a tutor profile appear here.
+            {"You haven't reported anything. Your reports and their status appear here."}
           </Text>
         </View>
       ) : (
@@ -107,7 +108,9 @@ function ReportCard({ report }: { report: Report }) {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={cardStyles.reason}>{REASON_LABELS[report.reason] ?? report.reason}</Text>
-          <Text style={cardStyles.time}>{timeAgo(report.createdAt)}</Text>
+          <Text style={cardStyles.time}>
+            {report.targetType === 'post' ? 'Tuition post' : 'Tutor'} · {timeAgo(report.createdAt)}
+          </Text>
         </View>
         <View style={[cardStyles.badge, { backgroundColor: sc.bg, borderColor: sc.border }]}>
           <Text style={[cardStyles.badgeText, { color: sc.text }]}>{sc.label}</Text>

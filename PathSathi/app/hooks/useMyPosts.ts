@@ -84,9 +84,23 @@ function reducer(state: State, action: Action): State {
     case 'FETCH_START':
       return { ...state, status: 'loading', error: null };
     case 'FETCH_SUCCESS':
-      return { ...state, status: 'success', posts: action.posts, error: null };
+      // Also ends a failed open/close or accept/reject, so its buttons work again.
+      return {
+        ...state,
+        status: 'success',
+        posts: action.posts,
+        error: null,
+        changingPostId: null,
+        decidingAppId: null,
+      };
     case 'FETCH_ERROR':
-      return { ...state, status: 'error', error: action.error };
+      return {
+        ...state,
+        status: 'error',
+        error: action.error,
+        changingPostId: null,
+        decidingAppId: null,
+      };
 
     case 'CREATE_START':
       return { ...state, creating: true, createError: null };
