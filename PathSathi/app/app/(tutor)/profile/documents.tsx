@@ -117,6 +117,14 @@ export default function DocumentsScreen() {
           <Text style={styles.cardTitle}>Upload a document</Text>
           <Text style={styles.cardSub}>JPG, PNG or PDF, up to 5 MB.</Text>
 
+          {/* The app is a public demo, so nobody should send a real ID */}
+          <View style={[styles.noticeBox, styles.noticeRow]}>
+            <Ionicons name="warning-outline" size={18} color={Colors.warning} />
+            <Text style={styles.noticeText}>
+              This is a student project demo. Please upload sample documents only, never your real NID or ID card.
+            </Text>
+          </View>
+
           {/* 1. Document type */}
           <Text style={styles.stepLabel}>1. Document type</Text>
           <View style={styles.typeRow} accessibilityRole="radiogroup">
@@ -242,7 +250,7 @@ export default function DocumentsScreen() {
             <EmptyState
               icon="folder-open-outline"
               title="No documents yet"
-              description="Upload your NID, student ID or a certificate so a moderator can verify you."
+              description="Upload a sample NID, student ID or certificate so a moderator can verify you."
             />
           </View>
         ) : (
