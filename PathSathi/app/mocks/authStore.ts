@@ -1,7 +1,3 @@
-// mocks/authStore.ts
-// Mock user accounts store – supports both tutor and student roles.
-// Simulates a simple email/password auth system in-memory.
-
 export interface MockUser {
   id: string;
   email: string;
@@ -11,7 +7,6 @@ export interface MockUser {
   role: 'tutor' | 'student' | 'admin' | 'moderator';
 }
 
-// Pre-seeded demo accounts
 export const USERS_STORE: MockUser[] = [
   {
     id: 'tutor-001',
@@ -28,7 +23,6 @@ export const USERS_STORE: MockUser[] = [
     phone: '01712345678',
     role: 'student',
   },
-  // Admin demo account
   {
     id: 'admin-001',
     email: 'admin@pathsathi.com',
@@ -36,7 +30,6 @@ export const USERS_STORE: MockUser[] = [
     name: 'Platform Admin',
     role: 'admin',
   },
-  // Moderator demo account
   {
     id: 'mod-001',
     email: 'mod@pathsathi.com',

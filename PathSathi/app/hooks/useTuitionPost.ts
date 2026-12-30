@@ -1,10 +1,3 @@
-// hooks/useTuitionPost.ts
-// Loads one tuition post for the post detail screen.
-//
-// - Loads every time the screen comes into focus (useFocusEffect), so a post
-//   that was closed meanwhile shows as Closed when you come back.
-// - Only the first load shows the full-screen spinner; later refreshes are quiet.
-
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getTuitionPost } from '../services/tutorApi';

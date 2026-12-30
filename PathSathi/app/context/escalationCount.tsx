@@ -1,7 +1,3 @@
-// context/escalationCount.tsx
-// How many escalations are still open. Shown as a badge on the admin's
-// Escalations tab. The number is counted from GET /api/admin/escalations.
-
 import {
   createContext, useCallback, useContext, useEffect, useMemo, useRef, useState,
   type PropsWithChildren,

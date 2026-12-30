@@ -178,7 +178,6 @@ export default function ModeratorDashboard() {
               key={card.label}
               style={({ pressed }) => [
                 styles.card,
-                // An odd last card fills its row
                 index === cards.length - 1 && cards.length % 2 === 1 && styles.cardWide,
                 pressed && styles.pressed,
               ]}

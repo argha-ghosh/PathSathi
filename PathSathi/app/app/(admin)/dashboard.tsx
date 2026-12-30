@@ -1,13 +1,3 @@
-// app/(admin)/dashboard.tsx
-// AdminDashboardScreen — shows platform statistics as stat cards.
-//
-// States handled:
-//  • loading  → spinner
-//  • error    → ErrorView with Retry
-//  • success  → 2-column grid of StatCards
-//
-// Pull-to-refresh reloads the stats.
-
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -36,7 +26,6 @@ import {
   Shadow,
 } from '../../constants/theme';
 
-// Config for each stat card: what to show and how to colour it
 const STAT_CONFIG = [
   {
     key: 'totalUsers' as keyof PlatformStats,
@@ -146,7 +135,6 @@ export default function AdminDashboardScreen() {
           />
         }
       >
-        {/* ── Header ── */}
         <View style={styles.header}>
           <View>
             <Text style={styles.greeting}>Welcome back,</Text>
@@ -163,13 +151,11 @@ export default function AdminDashboardScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ── Section title ── */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Platform Overview</Text>
           <Text style={styles.sectionSub}>Live statistics</Text>
         </View>
 
-        {/* ── Stat cards in a 2-column grid ── */}
         <View style={styles.grid}>
           {STAT_CONFIG.map((cfg) => (
             <View key={cfg.key} style={styles.cardWrapper}>
@@ -184,7 +170,6 @@ export default function AdminDashboardScreen() {
           ))}
         </View>
 
-        {/* ── Announcements shortcut ── */}
         <TouchableOpacity
           style={styles.announcementsBtn}
           onPress={() => router.push('/(admin)/announcements' as never)}

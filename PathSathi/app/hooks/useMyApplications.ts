@@ -1,13 +1,3 @@
-// hooks/useMyApplications.ts
-// Loads the tutor's applications and handles withdrawing one.
-//
-// - Loads every time the screen comes into focus (useFocusEffect), so the
-//   list is fresh after applying or withdrawing on the post screen.
-// - Only the very first load shows the full-screen spinner; later focus
-//   refreshes update the list quietly.
-// - withdraw() calls DELETE /api/applications/:id, which returns 204 with no
-//   body, so we remove the item from our own list on success.
-
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getMyApplications, withdrawApplication } from '../services/tutorApi';
@@ -19,7 +9,7 @@ interface UseMyApplicationsReturn {
   error: string | null;
   refetch: () => Promise<void>;
   withdraw: (id: string) => Promise<boolean>;
-  withdrawing: string | null; // id of the application being withdrawn
+  withdrawing: string | null;
   withdrawError: string | null;
 }
 
@@ -40,7 +30,6 @@ export function useMyApplications(): UseMyApplicationsReturn {
   }, []);
 
   const fetchApplications = useCallback(async () => {
-    // Spinner only before the first successful load.
     if (!loadedOnceRef.current) setLoading(true);
     setError(null);
     try {
@@ -60,7 +49,6 @@ export function useMyApplications(): UseMyApplicationsReturn {
     }
   }, []);
 
-  // Runs on first open and every time the screen comes back into focus.
   useFocusEffect(
     useCallback(() => {
       void fetchApplications();
@@ -71,7 +59,7 @@ export function useMyApplications(): UseMyApplicationsReturn {
     setWithdrawing(id);
     setWithdrawError(null);
     try {
-      await withdrawApplication(id); // 204, no body
+      await withdrawApplication(id);
       if (mountedRef.current) {
         setData((prev) => prev.filter((a) => a.id !== id));
       }
@@ -101,7 +89,6 @@ export function useMyApplications(): UseMyApplicationsReturn {
   };
 }
 
-/** Filter helper – used by the applications screen for status tabs. */
 export function filterByStatus(
   apps: Application[],
   status: ApplicationStatus | 'all',

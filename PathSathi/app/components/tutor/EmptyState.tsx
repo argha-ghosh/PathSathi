@@ -1,6 +1,3 @@
-// components/tutor/EmptyState.tsx
-// Empty list state with optional action button.
-
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

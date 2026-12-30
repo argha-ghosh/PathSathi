@@ -171,7 +171,6 @@ export default function ProfileScreen() {
             data.verification.reason && (
               <RejectionBox reason={data.verification.reason} />
             )}
-          {/* Opens the Verification Documents screen (upload NID, student ID, certificate) */}
           <TouchableOpacity
             style={styles.documentsButton}
             onPress={() => router.push('/(tutor)/profile/documents')}
@@ -184,7 +183,6 @@ export default function ProfileScreen() {
             <Text style={styles.documentsButtonText}>Verification Documents</Text>
             <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
           </TouchableOpacity>
-          {/* Tuition posts I reported, and what the moderators decided */}
           <TouchableOpacity
             style={styles.documentsButton}
             onPress={() => router.push('/(tutor)/profile/reports')}
@@ -229,7 +227,6 @@ export default function ProfileScreen() {
           <DayChips days={data.availability} />
         </ProfileSection>
 
-        {/* Experience and Bio are optional — only render if the tutor has set them */}
         {data.experience ? (
           <ProfileSection title="Experience">
             <Text style={styles.infoText}>{data.experience}</Text>
@@ -242,7 +239,6 @@ export default function ProfileScreen() {
           </ProfileSection>
         ) : null}
 
-        {/* Bottom spacer so the last section isn't cut off by the tab bar */}
         <View style={{ height: Spacing['3xl'] }} />
       </ScrollView>
     </SafeAreaView>
@@ -293,8 +289,6 @@ function ChipList({
     return <Text style={styles.emptyField}>Not specified</Text>;
   }
   return (
-    // flexDirection: 'row' + flexWrap: 'wrap' — the same tag/badge layout
-    // pattern taught in Week 1's skills section.
     <View style={chipListStyles.row}>
       {items.map((item) => (
         <View key={item} style={[chipListStyles.chip, { backgroundColor: bg }]}>
@@ -349,7 +343,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: Spacing['2xl'],
   },
-  // Warning banner shown when the profile is incomplete
   incompleteBanner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -373,7 +366,6 @@ const styles = StyleSheet.create({
     color: Colors.pending,
     textDecorationLine: 'underline',
   },
-  // Hero card: white card at the top containing avatar, name, buttons
   heroCard: {
     backgroundColor: Colors.surface,
     padding: Spacing.base,
@@ -564,7 +556,6 @@ const sectionStyles = StyleSheet.create({
 });
 
 const chipListStyles = StyleSheet.create({
-  // flexDirection: 'row' + flexWrap: 'wrap' — standard tag/badge layout (Week 1)
   row: {
     flexDirection: 'row',
     flexWrap: 'wrap',

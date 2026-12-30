@@ -1,7 +1,3 @@
-// components/moderator/feedback.tsx
-// Reusable loading, error (with Retry), empty states and confirm dialog
-// for Moderator screens. Uses constants/theme.ts exclusively.
-
 import { Colors, Radius, Shadow, Spacing, TouchTarget, Typography } from '@/constants/theme';
 import type { ReviewDocType } from '@/types/moderation';
 import Ionicons from '@expo/vector-icons/Ionicons';
@@ -69,7 +65,6 @@ export function EmptyState({
   );
 }
 
-// The confirm dialog is shared by every role; it lives in utils/confirm.ts.
 export { confirmAction } from '@/utils/confirm';
 
 export function formatDateTime(iso: string): string {

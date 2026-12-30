@@ -1,7 +1,3 @@
-// hooks/useModerationHistory.ts
-// State for the Moderation History screen, managed with useReducer.
-// Matches the pattern in hooks/useMyDocuments.ts.
-
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { getModerationHistory } from '../services/moderationApi';

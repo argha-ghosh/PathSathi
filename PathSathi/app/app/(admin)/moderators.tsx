@@ -1,10 +1,3 @@
-// app/(admin)/moderators.tsx
-// ManageModeratorsScreen — list moderators, create new ones, remove existing ones.
-//
-// States: loading → ErrorView → EmptyView / list
-// Creating: inline form with validation
-// Removing: ConfirmModal
-
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
@@ -35,12 +28,10 @@ import EmptyView from '../../components/admin/EmptyView';
 import ScreenContainer from '../../components/admin/ScreenContainer';
 import { Colors, Spacing, Radius, Typography, Shadow } from '../../constants/theme';
 
-// Simple email format check
 function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
-// Format ISO date to "12 Jan 2026"
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', {
     day: 'numeric', month: 'short', year: 'numeric',
@@ -52,14 +43,12 @@ export default function ManageModeratorsScreen() {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  // Add moderator form state
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<CreateModeratorForm>({ name: '', email: '', password: '' });
   const [formErrors, setFormErrors] = useState({ name: '', email: '', password: '' });
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  // Remove moderator state
   const [removeTarget, setRemoveTarget] = useState<Moderator | null>(null);
   const [removing, setRemoving] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
@@ -85,7 +74,6 @@ export default function ManageModeratorsScreen() {
 
   useEffect(() => { void fetchModerators(); }, [fetchModerators]);
 
-  // ── Form validation ──────────────────────────────────────────
   function validateForm(): boolean {
     const errors = { name: '', email: '', password: '' };
     let valid = true;
@@ -107,7 +95,6 @@ export default function ManageModeratorsScreen() {
     return valid;
   }
 
-  // ── Submit new moderator ─────────────────────────────────────
   async function handleSubmit() {
     if (!validateForm()) return;
 
@@ -118,9 +105,7 @@ export default function ManageModeratorsScreen() {
     try {
       const newMod = await createModerator(form);
       if (mountedRef.current) {
-        // Prepend to list (backend also does this)
         setModerators((prev) => [newMod, ...prev]);
-        // Reset and close the form
         setForm({ name: '', email: '', password: '' });
         setFormErrors({ name: '', email: '', password: '' });
         setShowForm(false);
@@ -135,7 +120,6 @@ export default function ManageModeratorsScreen() {
     }
   }
 
-  // ── Remove moderator ─────────────────────────────────────────
   async function handleRemove() {
     if (!removeTarget) return;
 
@@ -175,7 +159,6 @@ export default function ManageModeratorsScreen() {
 
   return (
     <ScreenContainer padHorizontal={false}>
-      {/* ── Header row with Add button ── */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Moderators</Text>
         <TouchableOpacity
@@ -195,7 +178,6 @@ export default function ManageModeratorsScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* ── Add moderator form (expandable) ── */}
       {showForm && (
         <View style={styles.form}>
           <Text style={styles.formTitle}>New Moderator</Text>
@@ -241,14 +223,12 @@ export default function ManageModeratorsScreen() {
         </View>
       )}
 
-      {/* ── Remove error banner ── */}
       {removeError ? (
         <View style={[styles.errorBanner, { marginHorizontal: Spacing.base }]}>
           <Text style={styles.errorBannerText}>⚠ {removeError}</Text>
         </View>
       ) : null}
 
-      {/* ── Moderator list ── */}
       <FlatList
         data={moderators}
         keyExtractor={(item) => item.id}
@@ -285,7 +265,6 @@ export default function ManageModeratorsScreen() {
         showsVerticalScrollIndicator={false}
       />
 
-      {/* Confirm remove modal */}
       <ConfirmModal
         visible={!!removeTarget}
         title="Remove Moderator"

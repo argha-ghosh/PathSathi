@@ -1,8 +1,3 @@
-// hooks/useReviewDocuments.ts
-// State for the document review queue and the review screen (useReducer).
-// Both screens load the queue themselves, so the file links are always fresh
-// (the server's links stop working after 15 minutes).
-
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { decideDocument, getPendingDocuments } from '../services/moderationApi';
@@ -15,7 +10,7 @@ interface State {
   refreshing: boolean;
   deciding: boolean;
   decideError: string | null;
-  result: DocumentDecisionResponse | null; // set after a successful decision
+  result: DocumentDecisionResponse | null;
 }
 
 type Action =
@@ -51,7 +46,6 @@ function reducer(state: State, action: Action): State {
     case 'DECIDE_START':
       return { ...state, deciding: true, decideError: null };
     case 'DECIDE_SUCCESS':
-      // The document is no longer pending, so it leaves the queue.
       return {
         ...state,
         deciding: false,
@@ -69,7 +63,6 @@ function messageOf(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
-/** @param docType  Only this type, or null for every type. */
 export function useReviewDocuments(docType: ReviewDocType | null = null) {
   const [state, dispatch] = useReducer(reducer, initialState);
 

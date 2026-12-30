@@ -1,6 +1,3 @@
-// mocks/reviews.ts
-// In-memory store for tutor reviews submitted by students.
-
 import type { Review } from '../types/student';
 
 export const REVIEWS_STORE: Review[] = [

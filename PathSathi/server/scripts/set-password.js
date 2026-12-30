@@ -1,13 +1,7 @@
-// scripts/set-password.js
-// Give one account a new password.
-//
 // Why: the demo admin and moderator passwords are written in seed.js, and the
 // code is public. Before the server goes online they must be changed.
-//
 // Usage (from server/):
 //   npm run set-password -- admin@pathsathi.com
-//
-// The new password is typed twice and is never shown or printed.
 
 'use strict';
 
@@ -26,7 +20,6 @@ const rl = readline.createInterface({
 });
 const lines = rl[Symbol.asyncIterator]();
 
-// Print the question, then hide everything that is typed after it.
 async function askHidden(question) {
   process.stdout.write(question);
   rl._writeToOutput = () => {};

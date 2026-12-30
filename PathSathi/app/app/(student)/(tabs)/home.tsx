@@ -1,11 +1,3 @@
-// app/(student)/home.tsx
-// Find Tutors — approved tutors from GET /api/tutors with search and filters.
-// Subjects and class levels come from useCategories (admin-managed), so no
-// mock option lists are used anywhere on this screen.
-// Tutors have no photo and no teaching method in the database, so neither
-// is shown; the Verified badge comes from tutor_profiles.is_verified via the
-// API's verification.status.
-
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
@@ -49,7 +41,6 @@ export default function StudentHomeScreen() {
     [search, subject, classLevel],
   );
 
-  // Debounced fetch: typing in search does not spam the API.
   useEffect(() => {
     const timer = setTimeout(() => { void fetch(filters); }, 350);
     return () => clearTimeout(timer);
@@ -67,9 +58,7 @@ export default function StudentHomeScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* ── Header ── */}
       <View style={styles.header}>
-        {/* Avatar on the left */}
         <Pressable>
           {user?.photo ? (
             <Image source={{ uri: user.photo }} style={styles.headerAvatar} />
@@ -82,13 +71,11 @@ export default function StudentHomeScreen() {
           )}
         </Pressable>
 
-        {/* Greeting */}
         <View style={{ flex: 1 }}>
           <Text style={styles.greeting}>Hello, {user?.name?.split(' ')[0]} 👋</Text>
           <Text style={styles.subtitle}>Find the right tutor for you</Text>
         </View>
 
-        {/* Logout */}
         <Pressable
           style={styles.logoutBtn}
           onPress={async () => { await logout(); router.replace('/(auth)/login' as never); }}
@@ -101,7 +88,6 @@ export default function StudentHomeScreen() {
 
       <AnnouncementBanner />
 
-      {/* ── Search bar ── */}
       <View style={styles.searchBar}>
         <Ionicons name="search-outline" size={18} color={Colors.textTertiary} />
         <TextInput
@@ -126,7 +112,6 @@ export default function StudentHomeScreen() {
         )}
       </View>
 
-      {/* ── Post a requirement CTA ── */}
       <Pressable
         style={styles.ctaBanner}
         onPress={() => router.push('/(student)/(tabs)/posts?create=1' as never)}
@@ -138,7 +123,6 @@ export default function StudentHomeScreen() {
         <Ionicons name="chevron-forward" size={16} color={Colors.primary} />
       </Pressable>
 
-      {/* ── Filters from server-managed categories ── */}
       {categoriesError ? (
         <View style={styles.categoriesErrorRow}>
           <Text style={styles.categoriesErrorText} numberOfLines={1}>Could not load filters.</Text>
@@ -167,7 +151,6 @@ export default function StudentHomeScreen() {
         </>
       )}
 
-      {/* ── Content ── */}
       {status === 'loading' ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={Colors.primary} />
@@ -218,10 +201,6 @@ export default function StudentHomeScreen() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// FilterChips — one horizontal option row driven by useCategories
-// ---------------------------------------------------------------------------
-
 function FilterChips({
   label, options, loading, value, onSelect, testLabel,
 }: {
@@ -265,10 +244,6 @@ function FilterChips({
     </View>
   );
 }
-
-// ---------------------------------------------------------------------------
-// TutorCard
-// ---------------------------------------------------------------------------
 
 function TutorCard({
   tutor, bookmarked, bookmarkBusy, onBookmark, onPress,
@@ -359,10 +334,6 @@ function MetaItem({ icon, label }: { icon: React.ComponentProps<typeof Ionicons>
     </View>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },
@@ -498,7 +469,7 @@ const filterStyles = StyleSheet.create({
     borderWidth: 1,
     borderColor: Colors.border,
     backgroundColor: Colors.surface,
-    marginRight: 0,  // gap handles spacing now
+    marginRight: 0,
   },
   chipActive: { borderColor: Colors.primary, backgroundColor: Colors.primarySurface },
   chipText: { fontSize: Typography.xs, color: Colors.textSecondary },

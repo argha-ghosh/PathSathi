@@ -1,6 +1,3 @@
-// utils/validation.ts
-// Validation helpers for forms. Pure functions – return error message or null.
-
 export function required(value: string, label = 'This field'): string | null {
   return value.trim().length === 0 ? `${label} is required.` : null;
 }
@@ -45,7 +42,6 @@ export function atLeastOne(
   return values.length === 0 ? `${label} at least one option.` : null;
 }
 
-/** Validate the apply-to-post message field. */
 export function validateApplyMessage(message: string): string | null {
   const trimmed = message.trim();
   if (trimmed.length === 0) return 'Please write a message before applying.';

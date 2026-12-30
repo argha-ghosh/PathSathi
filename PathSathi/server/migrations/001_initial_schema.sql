@@ -1,13 +1,3 @@
--- Migration 001: initial schema
--- All 14 core tables for PathSathi.
--- Ranges reserved:
---   001–099  shared / starter (Argha)
---   100–199  Samiul
---   200–299  Argha feature work
---   300–399  Shanjidul
---   400–499  Safin
-
--- ── 1. users ─────────────────────────────────────────────────────
 CREATE TABLE users (
   id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   name          TEXT        NOT NULL,
@@ -21,7 +11,6 @@ CREATE TABLE users (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- ── 2. tutor_profiles ────────────────────────────────────────────
 CREATE TABLE tutor_profiles (
   id                  UUID    PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id             UUID    NOT NULL UNIQUE REFERENCES users (id) ON DELETE CASCADE,
@@ -39,7 +28,6 @@ CREATE TABLE tutor_profiles (
   is_verified         BOOLEAN NOT NULL DEFAULT FALSE
 );
 
--- ── 3. categories ────────────────────────────────────────────────
 CREATE TABLE categories (
   id   UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   type TEXT NOT NULL CHECK (type IN ('subject', 'class_level')),
@@ -47,7 +35,6 @@ CREATE TABLE categories (
   UNIQUE (type, name)
 );
 
--- ── 4. tuition_posts ─────────────────────────────────────────────
 CREATE TABLE tuition_posts (
   id            UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id    UUID        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -63,7 +50,6 @@ CREATE TABLE tuition_posts (
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- ── 5. applications ──────────────────────────────────────────────
 CREATE TABLE applications (
   id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   post_id    UUID        NOT NULL REFERENCES tuition_posts (id) ON DELETE CASCADE,
@@ -75,7 +61,6 @@ CREATE TABLE applications (
   UNIQUE (post_id, tutor_id)
 );
 
--- ── 6. reviews ───────────────────────────────────────────────────
 CREATE TABLE reviews (
   id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   tutor_id   UUID        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -86,7 +71,6 @@ CREATE TABLE reviews (
   UNIQUE (tutor_id, student_id)
 );
 
--- ── 7. saved_tutors ──────────────────────────────────────────────
 CREATE TABLE saved_tutors (
   id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   student_id UUID        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -95,7 +79,6 @@ CREATE TABLE saved_tutors (
   UNIQUE (student_id, tutor_id)
 );
 
--- ── 8. reports ───────────────────────────────────────────────────
 CREATE TABLE reports (
   id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   reporter_id UUID        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -108,7 +91,6 @@ CREATE TABLE reports (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- ── 9. warnings ──────────────────────────────────────────────────
 CREATE TABLE warnings (
   id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id      UUID        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -120,7 +102,6 @@ CREATE TABLE warnings (
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- ── 10. tutor_documents ──────────────────────────────────────────
 CREATE TABLE tutor_documents (
   id             UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   tutor_id       UUID        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -133,7 +114,6 @@ CREATE TABLE tutor_documents (
   uploaded_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- ── 11. tutor_preferences ────────────────────────────────────────
 CREATE TABLE tutor_preferences (
   tutor_id     UUID    PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
   subjects     TEXT[]  NOT NULL DEFAULT '{}',
@@ -143,7 +123,6 @@ CREATE TABLE tutor_preferences (
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- ── 12. moderation_actions ───────────────────────────────────────
 CREATE TABLE moderation_actions (
   id           UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   moderator_id UUID        NOT NULL REFERENCES users (id),
@@ -154,7 +133,6 @@ CREATE TABLE moderation_actions (
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- ── 13. escalations ──────────────────────────────────────────────
 CREATE TABLE escalations (
   id          UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id     UUID        NOT NULL REFERENCES users (id) ON DELETE CASCADE,
@@ -169,7 +147,6 @@ CREATE TABLE escalations (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
--- ── 14. announcements ────────────────────────────────────────────
 CREATE TABLE announcements (
   id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
   admin_id   UUID        NOT NULL REFERENCES users (id),

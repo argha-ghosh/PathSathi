@@ -1,30 +1,3 @@
-// routes/moderator.js
-// Moderator endpoints — router mounted at /api in server/index.js.
-// This file writes the full path for every route it owns.
-// All routes require login and the 'moderator' role on each route.
-//
-// OWNER: Shanjidul (migrations 300-399)
-//
-// Full paths implemented (Part A — midterm API wiring):
-//   GET    /api/moderation/dashboard
-//   GET    /api/moderation/tutors/pending              ← literal before /:id
-//   PATCH  /api/moderation/tutors/:id/verification     (validateId guards :id)
-//   GET    /api/moderation/reports
-//   PATCH  /api/moderation/reports/:id                 (validateId guards :id)
-//   GET    /api/moderation/history
-//
-// Full paths implemented (Part B — new features):
-//   POST   /api/moderation/warnings
-//   GET    /api/moderation/users/:id/warnings          (validateId guards :id)
-//   PATCH  /api/moderation/warnings/:id/revoke         (validateId guards :id)
-//   GET    /api/moderation/documents
-//   PATCH  /api/moderation/documents/:id               (validateId guards :id)
-//
-// Rules:
-//   - Auth goes on each individual route, never on router.use().
-//   - Declare literal routes (e.g. /history, /pending) before param routes (/:id).
-//   - Import validateId and use it before :id param handlers.
-
 'use strict';
 
 const { Router } = require('express');
@@ -36,8 +9,6 @@ const storage = require('../lib/storage');
 const { createError } = require('../lib/errorHandler');
 
 const router = Router();
-
-// ── Constants & Helpers ───────────────────────────────────────────
 
 const VALID_DECISIONS = ['approved', 'rejected'];
 const VALID_REPORT_STATUSES = ['open', 'actioned', 'dismissed', 'escalated'];
@@ -67,10 +38,6 @@ function parsePositiveInt(raw, fallback) {
   return parseInt(s, 10);
 }
 
-/**
- * Map a tutor_profiles row joined with users into camelCase JSON.
- * id is the tutor's user_id (matches :id in PATCH /tutors/:id/verification).
- */
 function formatPendingTutor(row) {
   return {
     id:                 row.user_id,
@@ -306,9 +273,6 @@ const DOCUMENT_SELECT = `
   LEFT JOIN tutor_profiles tp ON tp.user_id = d.tutor_id
 `;
 
-// ── GET /api/moderation/dashboard ─────────────────────────────────
-// Returns the 7 summary counts shown on the Moderator Dashboard.
-
 router.get(
   '/moderation/dashboard',
   requireAuth,
@@ -342,9 +306,7 @@ router.get(
   },
 );
 
-// ── GET /api/moderation/tutors/pending ────────────────────────────
 // Literal route declared before /moderation/tutors/:id/verification.
-// Lists tutors waiting for verification, oldest first.
 
 router.get(
   '/moderation/tutors/pending',
@@ -388,15 +350,7 @@ router.get(
   },
 );
 
-// ── PATCH /api/moderation/tutors/:id/verification ─────────────────
-// :id is the tutor's user id (tutor_profiles.user_id).
-// Body: { decision: 'approved' | 'rejected', reason?: string }
-//
-// Rules:
-//   - Only pending tutors can be decided (409 otherwise).
-//   - Reject requires a reason (10–500 chars trimmed).
-//   - Changes verification_status and rejection_reason ONLY — never is_verified.
-//   - Writes a moderation_actions row in the same transaction.
+// Changes verification_status and rejection_reason ONLY — never is_verified.
 
 router.patch(
   '/moderation/tutors/:id/verification',
@@ -525,10 +479,6 @@ router.patch(
   },
 );
 
-// ── GET /api/moderation/reports ───────────────────────────────────
-// Optional query filters: status, targetType.
-// Uses LEFT JOINs so deleted posts/users never crash the response.
-
 router.get(
   '/moderation/reports',
   requireAuth,
@@ -579,19 +529,6 @@ router.get(
     }
   },
 );
-
-// ── PATCH /api/moderation/reports/:id ─────────────────────────────
-// Body: { action: 'dismiss' | 'remove' | 'warn' | 'escalate', note?: string }
-//
-// Rules:
-//   - Only open reports can be decided (409 otherwise).
-//   - note is required (10–500 chars) for 'warn' and 'escalate'; optional (≤500) for 'dismiss' and 'remove'.
-//   - remove: only for posts (400 for user reports); sets post status to 'removed'.
-//   - warn: inserts a warning for the reported user or post owner (the 3rd
-//     active warning also escalates the user — see issueWarningInTx).
-//   - escalate: inserts an escalations row with source = 'moderator'.
-//   - Report status becomes 'dismissed', 'actioned' (remove/warn), or 'escalated'.
-//   - Writes a moderation_actions row in the same transaction.
 
 router.patch(
   '/moderation/reports/:id',
@@ -804,10 +741,6 @@ router.patch(
   },
 );
 
-// ── GET /api/moderation/history ───────────────────────────────────
-// Lists moderation_actions newest first with paging and joined names.
-// Query params: page (default 1), limit (default 20, max 50).
-
 router.get(
   '/moderation/history',
   requireAuth,
@@ -870,15 +803,6 @@ router.get(
   },
 );
 
-// ══════════════════════════════════════════════════════════════════
-// Warning (strike) system (N1)
-// ══════════════════════════════════════════════════════════════════
-
-// ── POST /api/moderation/warnings ─────────────────────────────────
-// Body: { userId, reason (10–500 chars), severity: 'low' | 'medium' | 'high' }
-// 201 { warning, activeWarnings, escalated, escalationId }
-// 400 bad input · 404 user not found
-
 router.post(
   '/moderation/warnings',
   requireAuth,
@@ -927,10 +851,6 @@ router.post(
   },
 );
 
-// ── GET /api/moderation/users/:id/warnings ────────────────────────
-// Full warning history of one student or tutor, newest first.
-// 200 { user, warnings, activeCount, hasOpenEscalation }
-
 router.get(
   '/moderation/users/:id/warnings',
   validateId,
@@ -975,9 +895,7 @@ router.get(
   },
 );
 
-// ── PATCH /api/moderation/warnings/:id/revoke ─────────────────────
 // A revoked warning stays in the history but no longer counts as a strike.
-// 200 { warning, activeWarnings } · 404 not found · 409 already revoked
 
 router.patch(
   '/moderation/warnings/:id/revoke',
@@ -1029,14 +947,6 @@ router.patch(
   },
 );
 
-// ══════════════════════════════════════════════════════════════════
-// Document verification review (N2)
-// ══════════════════════════════════════════════════════════════════
-
-// ── GET /api/moderation/documents ─────────────────────────────────
-// Query: status (default pending), docType (optional). Oldest first, so the
-// tutor who has waited longest is reviewed first.
-
 router.get(
   '/moderation/documents',
   requireAuth,
@@ -1069,13 +979,8 @@ router.get(
   },
 );
 
-// ── PATCH /api/moderation/documents/:id ───────────────────────────
-// Body: { decision: 'approved' | 'rejected', comment?: string }
-//   - Reject needs a comment (10–500 chars); approve does not.
-//   - Only pending documents can be decided (409 otherwise).
-//   - One approved ID (nid or student_id) + one approved certificate
-//     → tutor_profiles.is_verified becomes true in the same transaction.
-// 200 { document, tutorVerified }
+// One approved ID (nid or student_id) + one approved certificate
+// → tutor_profiles.is_verified becomes true in the same transaction.
 
 router.patch(
   '/moderation/documents/:id',

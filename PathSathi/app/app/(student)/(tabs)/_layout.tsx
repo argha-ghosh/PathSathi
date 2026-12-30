@@ -1,6 +1,3 @@
-// app/(student)/(tabs)/_layout.tsx
-// Tab navigator: Find Tutors | My Posts | Saved | Profile
-
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';

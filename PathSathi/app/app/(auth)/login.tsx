@@ -37,7 +37,6 @@ export default function LoginScreen() {
   const [passwordError, setPasswordError] = useState('');
   const [globalError, setGlobalError] = useState('');
 
-  // Once login sets the user in context, redirect based on their real role
   useEffect(() => {
     if (!user) return;
     if (user.role === 'admin') {
@@ -79,8 +78,6 @@ export default function LoginScreen() {
     try {
       // Pass no role — the server returns the user's real role in the token
       await login(email.trim(), password, 'student');
-      // Role comes from the server; read it from AuthContext after login
-      // The router.replace below triggers after the state update via useEffect
     } catch (err) {
       if ((err instanceof AuthError || err instanceof ApiError) && err instanceof Error) {
         setGlobalError(err.message);
@@ -101,7 +98,6 @@ export default function LoginScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* ── Logo / Brand ── */}
           <View style={styles.brandSection}>
             <Logo size={88} style={styles.logoWrap} />
             <Text style={styles.appName}>
@@ -110,12 +106,10 @@ export default function LoginScreen() {
             <Text style={styles.tagline}>Your trusted tutor-matching platform</Text>
           </View>
 
-          {/* ── Card ── */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Welcome back</Text>
             <Text style={styles.cardSubtitle}>Sign in to your account</Text>
 
-            {/* Global error */}
             {globalError ? (
               <View style={styles.errorBanner}>
                 <Ionicons name="alert-circle-outline" size={16} color={Colors.error} />
@@ -123,7 +117,6 @@ export default function LoginScreen() {
               </View>
             ) : null}
 
-            {/* Email */}
             <View style={styles.fieldWrapper}>
               <Text style={styles.label}>Email</Text>
               <View style={[styles.inputRow, emailError ? styles.inputRowError : null]}>
@@ -149,7 +142,6 @@ export default function LoginScreen() {
               {emailError ? <Text style={styles.fieldError}>{emailError}</Text> : null}
             </View>
 
-            {/* Password */}
             <View style={styles.fieldWrapper}>
               <Text style={styles.label}>Password</Text>
               <View style={[styles.inputRow, passwordError ? styles.inputRowError : null]}>
@@ -186,7 +178,6 @@ export default function LoginScreen() {
               {passwordError ? <Text style={styles.fieldError}>{passwordError}</Text> : null}
             </View>
 
-            {/* Login button */}
             <TouchableOpacity
               style={[styles.primaryButton, authLoading && styles.primaryButtonDisabled]}
               onPress={handleLogin}
@@ -204,7 +195,6 @@ export default function LoginScreen() {
 
           </View>
 
-          {/* ── Register link ── */}
           <View style={styles.footer}>
             <Text style={styles.footerText}>Don't have an account? </Text>
             <TouchableOpacity

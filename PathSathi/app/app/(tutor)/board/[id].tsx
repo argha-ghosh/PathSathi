@@ -54,7 +54,6 @@ export default function TuitionDetailScreen() {
   const [message,      setMessage]      = React.useState('');
   const [messageError, setMessageError] = React.useState<string | null>(null);
 
-  // ── Keep the keyboard off the message box and Submit button ────────────
   // On Android (edge-to-edge) the window no longer shrinks for the keyboard,
   // so we add the keyboard's height as bottom space and scroll to the end,
   // where the Apply form is. Works the same on iOS.
@@ -66,28 +65,21 @@ export default function TuitionDetailScreen() {
     }
   }, [keyboardHeight]);
 
-  // ── Load / refresh my application for this post on every focus ─────────
-  // useTuitionPost refreshes the post itself on focus; this does the same for
-  // my application, so coming back from My Applications (after withdrawing
-  // there) shows the Apply form again.
   useFocusEffect(
     useCallback(() => {
       void refreshExisting();
     }, [refreshExisting]),
   );
 
-  // ── Apply handler ───────────────────────────────────────────────────────
   const handleApply = useCallback(async () => {
     if (applying) return;
     const err = validateApplyMessage(message);
     if (err) { setMessageError(err); return; }
     setMessageError(null);
     const ok = await apply(message);
-    // On failure the typed message stays so I can fix it and try again.
     if (ok) setMessage('');
   }, [applying, message, apply]);
 
-  // ── Withdraw handler — asks for confirmation first ──────────────────────
   const handleWithdraw = useCallback(() => {
     if (!existingApplication || withdrawing) return;
     confirmAction({
@@ -99,7 +91,6 @@ export default function TuitionDetailScreen() {
     });
   }, [existingApplication, withdrawing, withdraw]);
 
-  // ── Render guards ────────────────────────────────────────────────────────
   if (loading || checkingExisting) return <LoadingState message="Loading tuition post…" />;
 
   if (error) {
@@ -130,8 +121,6 @@ export default function TuitionDetailScreen() {
       <ScrollView
         ref={scrollRef}
         style={styles.scroll}
-        // While the keyboard is open, add its height as extra space at the
-        // bottom so the message box and Submit button can scroll above it.
         contentContainerStyle={[
           styles.scrollContent,
           keyboardHeight > 0 && { paddingBottom: keyboardHeight + Spacing.base },
@@ -139,7 +128,6 @@ export default function TuitionDetailScreen() {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Hero */}
         <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>
             <View style={styles.subjectList}>
@@ -170,7 +158,6 @@ export default function TuitionDetailScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Details */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Details</Text>
           <View style={styles.detailsGrid}>
@@ -181,7 +168,6 @@ export default function TuitionDetailScreen() {
           </View>
         </View>
 
-        {/* Description */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Description</Text>
           <Text style={styles.descriptionText}>{post.description}</Text>
@@ -233,7 +219,6 @@ export default function TuitionDetailScreen() {
   );
 }
 
-// ── DetailRow ────────────────────────────────────────────────────────────
 interface DetailRowProps {
   icon: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
@@ -253,7 +238,6 @@ function DetailRow({ icon, label, value }: DetailRowProps) {
   );
 }
 
-// ── ApplyForm ────────────────────────────────────────────────────────────
 interface ApplyFormProps {
   message: string;
   messageError: string | null;
@@ -312,7 +296,6 @@ function ApplyForm({ message, messageError, applying, onChange, onSubmit }: Appl
   );
 }
 
-// ── AlreadyAppliedSection ────────────────────────────────────────────────
 interface AlreadyAppliedSectionProps {
   status: import('../../../types/tutor').ApplicationStatus;
   appliedAt: string;
@@ -340,7 +323,6 @@ function AlreadyAppliedSection({
         <StatusBadge status={status} />
       </View>
 
-      {/* Withdraw error from server */}
       {withdrawError ? (
         <View style={appliedStyles.errorBox}>
           <Ionicons name="alert-circle-outline" size={14} color={Colors.error} />
@@ -351,7 +333,6 @@ function AlreadyAppliedSection({
       ) : null}
 
       <View style={appliedStyles.buttonRow}>
-        {/* Only a pending application can be withdrawn */}
         {status === 'pending' ? (
           <TouchableOpacity
             style={[appliedStyles.withdrawButton, withdrawing && appliedStyles.buttonDisabled]}
@@ -387,7 +368,6 @@ function AlreadyAppliedSection({
   );
 }
 
-// ── Styles ────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   reportButton: {
     flexDirection: 'row',

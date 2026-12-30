@@ -1,7 +1,3 @@
-// components/admin/Avatar.tsx
-// Displays user initials in a coloured circle.
-// Used when no profile photo is available.
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Colors, Typography } from '../../constants/theme';
@@ -11,7 +7,6 @@ interface AvatarProps {
   size?: number;
 }
 
-// Pick a consistent background colour based on the first letter
 const BG_COLOURS = [
   '#0D9488', '#7C3AED', '#DB2777', '#DC2626',
   '#D97706', '#059669', '#0891B2', '#2563EB',
@@ -31,7 +26,7 @@ function getInitials(name: string): string {
 export default function Avatar({ name, size = 44 }: AvatarProps) {
   const bg = getColour(name);
   const initials = getInitials(name);
-  const fontSize = size * 0.38; // scale font proportionally
+  const fontSize = size * 0.38;
 
   return (
     <View

@@ -1,18 +1,8 @@
-// utils/format.ts
-// Formatting helpers. Pure functions – no React Native dependencies.
-
-/**
- * Formats a number as a BDT currency string.
- * e.g. 6000 → "৳ 6,000 / month"
- */
 export function formatSalary(amount: number): string {
   const formatted = amount.toLocaleString('en-BD');
   return `৳ ${formatted} / month`;
 }
 
-/**
- * Formats an ISO date string or timestamp to "12 Nov 2026".
- */
 export function formatDate(dateString: string): string {
   const date = new Date(dateString);
   return date.toLocaleDateString('en-GB', {
@@ -22,10 +12,6 @@ export function formatDate(dateString: string): string {
   });
 }
 
-/**
- * Returns relative time string, e.g. "2 days ago", "just now".
- * Used for "applied X ago" in application cards.
- */
 export function timeAgo(dateString: string): string {
   const now = Date.now();
   const then = new Date(dateString).getTime();

@@ -79,7 +79,6 @@ export default function ModerationActionScreen() {
       const result = await resolveReport(report.id, decision, cleanNote);
       void refreshDashboard();
       if (result.escalated && report.targetUserId) {
-        // 3rd active warning: show the history with its "Escalated to admin" banner.
         router.replace({
           pathname: '/moderator/users/[id]',
           params: { id: report.targetUserId },

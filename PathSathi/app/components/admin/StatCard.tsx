@@ -1,6 +1,3 @@
-// components/admin/StatCard.tsx
-// Dashboard stat card: icon + big number + label.
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -23,17 +20,14 @@ export default function StatCard({
 }: StatCardProps) {
   return (
     <View style={styles.card}>
-      {/* Icon circle */}
       <View style={[styles.iconWrap, { backgroundColor: iconBg }]}>
         <Ionicons name={icon} size={22} color={iconColor} />
       </View>
 
-      {/* Number */}
       <Text style={styles.value}>
         {typeof value === 'number' ? value.toLocaleString() : value}
       </Text>
 
-      {/* Label */}
       <Text style={styles.label} numberOfLines={2}>
         {label}
       </Text>

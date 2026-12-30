@@ -1,7 +1,3 @@
-// components/admin/AppButton.tsx
-// Reusable button with variants: primary, secondary, danger, ghost.
-// Shows an ActivityIndicator when loading=true.
-
 import React from 'react';
 import {
   TouchableOpacity,
@@ -51,7 +47,6 @@ export default function AppButton({
       accessibilityState={{ disabled: isDisabled, busy: loading }}
     >
       {loading ? (
-        // Show spinner instead of label while loading
         <ActivityIndicator
           size="small"
           color={variant === 'secondary' || variant === 'ghost' ? Colors.primary : Colors.textInverse}
@@ -74,7 +69,6 @@ const styles = StyleSheet.create({
   fullWidth: { width: '100%' },
   disabled: { opacity: 0.55 },
 
-  // Variant backgrounds
   primary: { backgroundColor: Colors.primary },
   secondary: {
     backgroundColor: Colors.surface,
@@ -84,7 +78,6 @@ const styles = StyleSheet.create({
   danger: { backgroundColor: Colors.error },
   ghost: { backgroundColor: 'transparent' },
 
-  // Variant text colours
   text: {
     fontSize: Typography.base,
     fontWeight: Typography.semiBold,

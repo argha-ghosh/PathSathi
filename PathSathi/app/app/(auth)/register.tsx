@@ -107,7 +107,6 @@ export default function RegisterScreen() {
     setGlobalError('');
   }
 
-  // Switching role keeps what was typed but removes old error messages.
   function handleRoleChange(next: Role) {
     setRole(next);
     setErrors({});
@@ -147,7 +146,6 @@ export default function RegisterScreen() {
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
-          {/* ── Header ── */}
           <View style={styles.header}>
             <TouchableOpacity
               onPress={() => router.back()}
@@ -164,7 +162,6 @@ export default function RegisterScreen() {
             </Text>
           </View>
 
-          {/* ── Card ── */}
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Create account</Text>
             <Text style={styles.cardSubtitle}>
@@ -173,7 +170,6 @@ export default function RegisterScreen() {
                 : 'Join as a tutor and find students near you'}
             </Text>
 
-            {/* Role buttons */}
             <View style={styles.roleRow} accessibilityRole="radiogroup">
               {ROLE_OPTIONS.map((option) => {
                 const selected = role === option.value;
@@ -201,7 +197,6 @@ export default function RegisterScreen() {
               })}
             </View>
 
-            {/* Global error */}
             {globalError ? (
               <View style={styles.errorBanner}>
                 <Ionicons name="alert-circle-outline" size={16} color={Colors.error} />
@@ -209,7 +204,6 @@ export default function RegisterScreen() {
               </View>
             ) : null}
 
-            {/* Full Name */}
             <InputField
               label="Full Name"
               icon="person-outline"
@@ -222,7 +216,6 @@ export default function RegisterScreen() {
               accessibilityLabel="Full name"
             />
 
-            {/* Email */}
             <InputField
               label="Email"
               icon="mail-outline"
@@ -237,7 +230,6 @@ export default function RegisterScreen() {
               accessibilityLabel="Email address"
             />
 
-            {/* Phone – student only */}
             {isStudent && (
               <InputField
                 label="Phone Number"
@@ -253,7 +245,6 @@ export default function RegisterScreen() {
               />
             )}
 
-            {/* Password */}
             <PasswordField
               label="Password"
               value={password}
@@ -266,7 +257,6 @@ export default function RegisterScreen() {
               accessibilityLabel="Password"
             />
 
-            {/* Confirm Password */}
             <PasswordField
               label="Confirm Password"
               value={confirmPassword}
@@ -280,7 +270,6 @@ export default function RegisterScreen() {
               accessibilityLabel="Confirm password"
             />
 
-            {/* Register button */}
             <TouchableOpacity
               style={[
                 styles.primaryButton,
@@ -306,7 +295,6 @@ export default function RegisterScreen() {
             </Text>
           </View>
 
-          {/* ── Login link ── */}
           <View style={styles.footer}>
             <Text style={styles.footerText}>Already have an account? </Text>
             <TouchableOpacity
@@ -322,10 +310,6 @@ export default function RegisterScreen() {
     </SafeAreaView>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Internal field components
-// ---------------------------------------------------------------------------
 
 interface InputFieldProps {
   label: string;
@@ -425,10 +409,6 @@ function PasswordField({
     </View>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },

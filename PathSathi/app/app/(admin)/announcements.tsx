@@ -1,7 +1,3 @@
-// app/(admin)/announcements.tsx
-// AnnouncementsScreen — create, list and delete platform announcements.
-// Opened from the Dashboard button, not a tab.
-
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View, Text, FlatList, TouchableOpacity,
@@ -188,7 +184,6 @@ export default function AnnouncementsScreen() {
 
   return (
     <ScreenContainer padHorizontal={false}>
-      {/* ── Header ── */}
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Announcements</Text>
         <TouchableOpacity
@@ -208,7 +203,6 @@ export default function AnnouncementsScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* ── Create form ── */}
       {showForm && (
         <ScrollView
           style={styles.form}
@@ -274,7 +268,6 @@ export default function AnnouncementsScreen() {
         </ScrollView>
       )}
 
-      {/* ── List ── */}
       {showForm ? null : loading ? (
         <LoadingView message="Loading announcements…" />
       ) : error ? (
@@ -344,7 +337,7 @@ const styles = StyleSheet.create({
   },
   addBtnTextActive: { color: Colors.error },
   form: {
-    flex: 1, // the form takes the whole screen while it is open
+    flex: 1,
     padding: Spacing.base,
     borderBottomWidth: 1,
     borderBottomColor: Colors.border,

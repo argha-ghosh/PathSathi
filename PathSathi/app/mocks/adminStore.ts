@@ -1,7 +1,3 @@
-// mocks/adminStore.ts
-// In-memory data stores for the Admin module (Phase 1).
-// Phase 2: replace these with real API calls in services/adminApi.ts.
-
 import type {
   AdminUser,
   Moderator,
@@ -9,8 +5,6 @@ import type {
   PlatformStats,
 } from '../types/admin';
 
-// ── Users ────────────────────────────────────────────────────────
-// Mix of roles and statuses so every filter combination shows results.
 export let ADMIN_USERS_STORE: AdminUser[] = [
   {
     id: 'student-001',
@@ -98,7 +92,6 @@ export let ADMIN_USERS_STORE: AdminUser[] = [
   },
 ];
 
-// ── Moderators ───────────────────────────────────────────────────
 export let MODERATORS_STORE: Moderator[] = [
   {
     id: 'mod-001',
@@ -120,7 +113,6 @@ export let MODERATORS_STORE: Moderator[] = [
   },
 ];
 
-// ── Categories — Subjects ────────────────────────────────────────
 export let SUBJECTS_STORE: Category[] = [
   { id: 'subj-01', name: 'Math', type: 'subject' },
   { id: 'subj-02', name: 'Physics', type: 'subject' },
@@ -133,7 +125,6 @@ export let SUBJECTS_STORE: Category[] = [
   { id: 'subj-09', name: 'Higher Math', type: 'subject' },
 ];
 
-// ── Categories — Class Levels ────────────────────────────────────
 export let CLASS_LEVELS_STORE: Category[] = [
   { id: 'cl-01', name: 'Class 6', type: 'class_level' },
   { id: 'cl-02', name: 'Class 7', type: 'class_level' },
@@ -144,8 +135,6 @@ export let CLASS_LEVELS_STORE: Category[] = [
   { id: 'cl-07', name: 'HSC', type: 'class_level' },
 ];
 
-// ── Stats ────────────────────────────────────────────────────────
-// Derived from the above stores so numbers stay consistent.
 export function getStats(): PlatformStats {
   const users = ADMIN_USERS_STORE.filter((u) => u.role !== 'admin');
   return {
@@ -153,7 +142,7 @@ export function getStats(): PlatformStats {
     totalTutors: users.filter((u) => u.role === 'tutor').length,
     totalStudents: users.filter((u) => u.role === 'student').length,
     totalModerators: users.filter((u) => u.role === 'moderator').length,
-    activePosts: 12,         // matches tuitionPosts mock
-    acceptedApplications: 1, // matches applications mock
+    activePosts: 12,
+    acceptedApplications: 1,
   };
 }

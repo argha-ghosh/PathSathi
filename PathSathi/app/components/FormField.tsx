@@ -1,4 +1,3 @@
-// components/FormField.tsx
 import React from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { Colors, Radius, Spacing, Typography } from '../constants/theme';

@@ -1,7 +1,3 @@
-// context/reports.tsx
-// Global state for Moderator reports queue.
-// Powered by useReducer + real API calls via services/moderationApi.ts.
-
 import {
   createContext,
   useCallback,

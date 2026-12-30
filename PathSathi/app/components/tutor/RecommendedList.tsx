@@ -1,17 +1,3 @@
-// components/tutor/RecommendedList.tsx
-// The "Recommended" side of the Tuition Board.
-//
-// States:
-//   loading            → spinner
-//   error              → message + Retry
-//   no preferences     → "Set your preferences" button
-//   nothing matches    → "No matching tuitions yet" + Edit Preferences
-//   success            → PostCards with a match badge, Load more, pull to refresh
-//
-// Data comes from useRecommendations (useReducer); it refreshes every time
-// the Board screen comes back into focus, e.g. after saving preferences or
-// applying to a post.
-
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React from 'react';

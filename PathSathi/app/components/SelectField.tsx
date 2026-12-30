@@ -1,4 +1,3 @@
-// components/SelectField.tsx — chip-style single-select
 import React from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Colors, Radius, Spacing, Typography } from '../constants/theme';

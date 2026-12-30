@@ -13,7 +13,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { filterByStatus, useMyApplications } from '../../hooks/useMyApplications';
 
-// Reusable tutor components
 import { ApplicationCard } from '../../components/tutor/ApplicationCard';
 import { EmptyState } from '../../components/tutor/EmptyState';
 import { ErrorState } from '../../components/tutor/ErrorState';
@@ -24,7 +23,6 @@ import type { Tab } from '../../components/tutor/SegmentedTabs';
 import { Colors, Spacing, Typography } from '../../constants/theme';
 import type { Application, ApplicationStatus } from '../../types/tutor';
 
-// Withdrawing deletes an application, so there are only these tabs.
 type TabKey = ApplicationStatus | 'all';
 
 export default function ApplicationsScreen() {
@@ -40,9 +38,6 @@ export default function ApplicationsScreen() {
 
   const [activeTab, setActiveTab] = useState<TabKey>('all');
   const [refreshing, setRefreshing] = useState(false);
-
-  // useMyApplications reloads the list every time this screen comes into
-  // focus (e.g. after applying or withdrawing on the post screen).
 
   async function handleRefresh() {
     setRefreshing(true);
@@ -94,7 +89,6 @@ export default function ApplicationsScreen() {
       <ApplicationCard
         application={item}
         onWithdraw={withdraw}
-        // Navigate to the post detail screen when the card is tapped
         onViewPost={(postId) => router.push(`/(tutor)/board/${postId}`)}
         isWithdrawing={withdrawing === item.id}
       />
@@ -110,7 +104,6 @@ export default function ApplicationsScreen() {
         <Text style={styles.headerSub}>Track your tuition applications</Text>
       </View>
 
-      {/* Withdraw error banner — shown when ApplicationCard's withdraw call fails */}
       {withdrawError ? (
         <View style={styles.errorBanner}>
           <Ionicons name="alert-circle-outline" size={15} color={Colors.error} />
@@ -147,14 +140,11 @@ export default function ApplicationsScreen() {
               colors={[Colors.primary]}
             />
           }
-          // ListEmptyComponent renders when filtered is an empty array.
-          // The message and action change based on the active tab.
           ListEmptyComponent={
             <EmptyState
               icon="document-text-outline"
               title={emptyMessages[activeTab].title}
               description={emptyMessages[activeTab].description}
-              // On the 'all' tab, offer a shortcut to browse the Board
               actionLabel={activeTab === 'all' ? 'Browse Board' : undefined}
               onAction={
                 activeTab === 'all'
@@ -169,7 +159,6 @@ export default function ApplicationsScreen() {
   );
 }
 
-// Styles
 const styles = StyleSheet.create({
   safe: {
     flex: 1,

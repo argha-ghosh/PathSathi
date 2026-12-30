@@ -28,8 +28,6 @@ import {
 } from '../../../constants/theme';
 import { CategoriesStatus } from '../../../components/tutor/CategoriesStatus';
 import { useCategories, withSelected } from '../../../hooks/useCategories';
-// Subjects and class levels come from GET /api/categories (useCategories).
-// Areas, years and days stay fixed lists.
 import { AREAS, DAYS_OF_WEEK, YEARS } from '../../../mocks/options';
 import type { TutorProfile } from '../../../types/tutor';
 import { confirmAction } from '../../../utils/confirm';
@@ -378,7 +376,6 @@ export default function EditProfileScreen() {
           <View style={styles.card}>
             
             {catLoading || catError ? (
-              // Loading or error + Retry for the subject / class lists
               <CategoriesStatus loading={catLoading} error={catError} onRetry={retryCategories} />
             ) : (
               <>

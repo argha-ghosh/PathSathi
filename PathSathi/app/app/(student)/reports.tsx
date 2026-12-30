@@ -1,9 +1,3 @@
-// app/(student)/reports.tsx
-// My Reports screen — GET /api/reports/mine, newest first.
-// Also used by tutors (Profile → My Reports) for the posts they reported.
-// Shows status badges: Open (amber), Actioned (green), Dismissed (slate),
-// Escalated (indigo). Pull-to-refresh supported.
-
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -24,7 +18,6 @@ import {
 } from '../../constants/theme';
 import { timeAgo } from '../../utils/format';
 
-// Human-readable labels for the reason codes.
 const REASON_LABELS: Record<string, string> = {
   fake_profile:           'Fake Profile',
   scam_or_advance_fee:    'Scam / Advance Fee',

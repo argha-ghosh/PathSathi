@@ -1,8 +1,3 @@
-// routes/files.js
-// GET /api/files/:token
-// Serves a private file identified by a short-lived signed token.
-// The token is obtained from the relevant resource endpoint (e.g. document detail).
-
 'use strict';
 
 const path = require('path');
@@ -21,7 +16,6 @@ router.get('/:token', async (req, res, next) => {
   }
 
   if (USE_S3 && !isSampleFile(entry.filePath)) {
-    // Send the phone to a short-lived cloud URL
     try {
       return res.redirect(await createCloudUrl(entry.filePath));
     } catch (err) {
@@ -29,7 +23,6 @@ router.get('/:token', async (req, res, next) => {
     }
   }
 
-  // Local disk
   const fullPath = path.join(__dirname, '..', entry.filePath);
 
   if (!fs.existsSync(fullPath)) {

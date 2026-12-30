@@ -1,4 +1,3 @@
-// components/LoadingState.tsx
 import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { Colors, Typography } from '../constants/theme';

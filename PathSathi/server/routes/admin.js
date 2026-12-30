@@ -1,32 +1,3 @@
-// routes/admin.js
-// Admin endpoints — router mounted at /api in server/index.js.
-// This file writes the full path for every route it owns.
-//
-// OWNER: Safin (migrations 400-499)
-//
-// Full paths this file owns:
-//   GET    /api/admin/stats
-//   GET    /api/admin/users
-//   GET    /api/admin/users/:id                  (validateId guards :id)
-//   PATCH  /api/admin/users/:id/status           (validateId guards :id)
-//   GET    /api/admin/moderators
-//   POST   /api/admin/moderators
-//   DELETE /api/admin/moderators/:id             (validateId guards :id)
-//   POST   /api/admin/categories
-//   PATCH  /api/admin/categories/:id             (validateId guards :id)
-//   DELETE /api/admin/categories/:id             (validateId guards :id)
-//   GET    /api/admin/escalations
-//   GET    /api/admin/escalations/:id            (validateId guards :id)
-//   PATCH  /api/admin/escalations/:id            (validateId guards :id)
-//   GET    /api/admin/announcements
-//   POST   /api/admin/announcements
-//   DELETE /api/admin/announcements/:id          (validateId guards :id)
-//   GET    /api/announcements                    (logged-in students and tutors)
-//
-// Rules:
-//   - Auth goes on each individual route, never on router.use().
-//   - validateId before every :id param handler.
-
 'use strict';
 
 const { Router }   = require('express');
@@ -40,7 +11,6 @@ const { createError } = require('../lib/errorHandler');
 
 const router = Router();
 
-// ── GET /api/admin/stats ──────────────────────────────────────────
 router.get(
   '/admin/stats',
   requireAuth,
@@ -63,8 +33,6 @@ router.get(
   },
 );
 
-// ── GET /api/admin/users ──────────────────────────────────────────
-// Query params: search, role, status, page (default 1), limit (default 20)
 router.get(
   '/admin/users',
   requireAuth,
@@ -121,7 +89,6 @@ router.get(
   },
 );
 
-// ── GET /api/admin/users/:id ──────────────────────────────────────
 router.get(
   '/admin/users/:id',
   validateId,
@@ -142,7 +109,6 @@ router.get(
   },
 );
 
-// ── PATCH /api/admin/users/:id/status ────────────────────────────
 router.patch(
   '/admin/users/:id/status',
   validateId,
@@ -158,7 +124,6 @@ router.patch(
         return next(createError(400, 'VALIDATION_ERROR', 'status must be active, suspended, or banned.'));
       }
 
-      // Fetch target user
       const userRes = await pool.query(
         'SELECT id, role FROM users WHERE id = $1',
         [id],
@@ -184,14 +149,12 @@ router.patch(
   },
 );
 
-// ── GET /api/admin/moderators ─────────────────────────────────────
 router.get(
   '/admin/moderators',
   requireAuth,
   requireRole('admin'),
   async (req, res, next) => {
     try {
-      // Hide banned moderators (soft-deleted)
       const { rows } = await pool.query(
         `SELECT id, name, email, created_at AS "joinedAt"
          FROM users
@@ -205,7 +168,6 @@ router.get(
   },
 );
 
-// ── POST /api/admin/moderators ────────────────────────────────────
 router.post(
   '/admin/moderators',
   requireAuth,
@@ -221,7 +183,6 @@ router.post(
         return next(createError(400, 'VALIDATION_ERROR', 'Password must be at least 8 characters.'));
       }
 
-      // Duplicate email check
       const dup = await pool.query('SELECT id FROM users WHERE email = $1', [email]);
       if (dup.rows.length) {
         return next(createError(409, 'CONFLICT', 'A user with this email already exists.'));
@@ -242,7 +203,6 @@ router.post(
   },
 );
 
-// ── DELETE /api/admin/moderators/:id ─────────────────────────────
 // Real delete fails because moderators are linked to warnings and history.
 // Instead: set status = 'banned' so the account is hidden from the list
 // but all linked rows are preserved.
@@ -273,7 +233,6 @@ router.delete(
   },
 );
 
-// ── POST /api/admin/categories ────────────────────────────────────
 router.post(
   '/admin/categories',
   requireAuth,
@@ -289,7 +248,6 @@ router.post(
       }
       if (!name) return next(createError(400, 'VALIDATION_ERROR', 'name cannot be empty.'));
 
-      // Duplicate name check (case-insensitive, same type)
       const dup = await pool.query(
         'SELECT id FROM categories WHERE type = $1 AND LOWER(name) = LOWER($2)',
         [type, name],
@@ -310,7 +268,6 @@ router.post(
   },
 );
 
-// ── PATCH /api/admin/categories/:id ──────────────────────────────
 router.patch(
   '/admin/categories/:id',
   validateId,
@@ -329,7 +286,6 @@ router.patch(
 
       const cat = catRes.rows[0];
 
-      // Duplicate name check (case-insensitive, same type, excluding self)
       const dup = await pool.query(
         'SELECT id FROM categories WHERE type = $1 AND LOWER(name) = LOWER($2) AND id != $3',
         [cat.type, name, id],
@@ -375,7 +331,6 @@ router.patch(
   },
 );
 
-// ── DELETE /api/admin/categories/:id ─────────────────────────────
 router.delete(
   '/admin/categories/:id',
   validateId,
@@ -390,7 +345,6 @@ router.delete(
 
       const cat = catRes.rows[0];
 
-      // In-use check
       const inUse = await pool.query(
         `SELECT 1 FROM tuition_posts WHERE $1 = ANY(subjects) OR class_level = $1 LIMIT 1`,
         [cat.name],
@@ -416,7 +370,6 @@ router.delete(
   },
 );
 
-// ── GET /api/admin/escalations
 router.get(
   '/admin/escalations',
   requireAuth,
@@ -447,7 +400,6 @@ router.get(
   },
 );
 
-// ── GET /api/admin/escalations/:id 
 router.get(
   '/admin/escalations/:id',
   validateId,
@@ -473,7 +425,6 @@ router.get(
 
       const esc = escRes.rows[0];
 
-      // Attach warnings for the user
       const warnRes = await pool.query(
         `SELECT w.id, w.reason, w.severity, w.status, w.created_at AS "createdAt",
                 m.name AS "moderatorName"
@@ -492,7 +443,6 @@ router.get(
   },
 );
 
-// ── PATCH /api/admin/escalations/:id 
 router.patch(
   '/admin/escalations/:id',
   validateId,
@@ -532,7 +482,6 @@ router.patch(
         return next(createError(409, 'CONFLICT', 'Cannot suspend or ban an admin.'));
       }
 
-      // Update escalation
       const { rows } = await client.query(
         `UPDATE escalations
          SET status = 'resolved', resolution = $1, note = $2, resolved_by = $3
@@ -541,7 +490,6 @@ router.patch(
         [resolution, note, req.user.id, req.params.id],
       );
 
-      // Update user status if needed
       if (resolution === 'suspend' || resolution === 'ban') {
         const newStatus = resolution === 'suspend' ? 'suspended' : 'banned';
         await client.query('UPDATE users SET status = $1 WHERE id = $2', [newStatus, targetUserId]);
@@ -558,7 +506,6 @@ router.patch(
   },
 );
 
-// ── GET /api/admin/announcements ──────────────────────────────────
 router.get(
   '/admin/announcements',
   requireAuth,
@@ -580,7 +527,6 @@ router.get(
   },
 );
 
-// ── POST /api/admin/announcements ─────────────────────────────────
 router.post(
   '/admin/announcements',
   requireAuth,
@@ -623,7 +569,6 @@ router.post(
   },
 );
 
-// ── DELETE /api/admin/announcements/:id ───────────────────────────
 router.delete(
   '/admin/announcements/:id',
   validateId,
@@ -643,7 +588,6 @@ router.delete(
   },
 );
 
-// ── GET /api/announcements — logged-in students and tutors ────────
 router.get(
   '/announcements',
   requireAuth,

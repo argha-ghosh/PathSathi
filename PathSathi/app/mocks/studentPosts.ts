@@ -1,6 +1,3 @@
-// mocks/studentPosts.ts
-// In-memory store for student-created tuition posts and received applications.
-
 import type { StudentTuitionPost, StudentApplication } from '../types/student';
 import { TUTORS_STORE } from './tutors';
 

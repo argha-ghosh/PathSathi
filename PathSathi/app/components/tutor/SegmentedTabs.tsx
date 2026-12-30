@@ -1,7 +1,3 @@
-// components/tutor/SegmentedTabs.tsx
-// Horizontal segmented control for switching between labelled tabs.
-// Scrollable so long labels never wrap.
-
 import React from 'react';
 import {
   ScrollView,
@@ -102,7 +98,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.lg,
     padding: 3,
     gap: 2,
-    // stretch to fill available width when tabs fit naturally
     flexGrow: 1,
   },
   tab: {
@@ -114,7 +109,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.md,
     borderRadius: Radius.md,
     minHeight: 36,
-    // shrink naturally to content — no forced equal flex
   },
   activeTab: {
     backgroundColor: Colors.surface,

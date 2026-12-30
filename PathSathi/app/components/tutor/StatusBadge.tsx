@@ -1,7 +1,3 @@
-// components/tutor/StatusBadge.tsx
-// Pill badge for application statuses (pending / accepted / rejected) and
-// document statuses (pending / approved / rejected).
-
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Colors, Radius, Spacing, Typography } from '../../constants/theme';

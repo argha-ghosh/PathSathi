@@ -1,6 +1,3 @@
-// types/moderation.ts
-// TypeScript types matching the camelCase JSON returned by /api/moderation/*.
-
 export type TutorVerificationStatus = 'pending' | 'approved' | 'rejected';
 
 export interface DashboardStats {
@@ -67,8 +64,6 @@ export interface ModerationReport {
   createdAt: string;
 }
 
-// ── Warning (strike) system ──────────────────────────────────────
-
 export type WarningSeverity = 'low' | 'medium' | 'high';
 
 export interface Warning {
@@ -82,23 +77,19 @@ export interface Warning {
   createdAt: string;
 }
 
-// GET /api/moderation/users/:id/warnings
 export interface UserWarnings {
   user: { id: string; name: string; email: string; role: string; status: string };
-  warnings: Warning[]; // newest first
+  warnings: Warning[];
   activeCount: number;
   hasOpenEscalation: boolean;
 }
 
-// POST /api/moderation/warnings
 export interface IssueWarningResponse {
   warning: Warning;
   activeWarnings: number;
-  escalated: boolean; // true when this warning opened a new case for the admin
+  escalated: boolean;
   escalationId: string | null;
 }
-
-// ── Document review ──────────────────────────────────────────────
 
 export type ReviewDocType = 'nid' | 'student_id' | 'certificate';
 
@@ -134,7 +125,6 @@ export interface ReportEscalationSummary {
 export interface ReportDecisionResponse {
   report: ModerationReport;
   action: string;
-  // Only for "warn" (same fields as POST /warnings)
   warning?: Warning;
   activeWarnings?: number;
   escalated?: boolean;

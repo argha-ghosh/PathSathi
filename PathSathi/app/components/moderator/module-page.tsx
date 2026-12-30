@@ -1,5 +1,3 @@
-// components/moderator/module-page.tsx
-
 import { Colors, Radius, Shadow, Spacing, TouchTarget, Typography } from '@/constants/theme';
 import {
   Pressable,

@@ -1,7 +1,3 @@
-// components/admin/ErrorView.tsx
-// Full-area error state with a Retry button.
-// Every admin screen shows this when the API call fails.
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

@@ -1,8 +1,3 @@
-// components/tutor/DocumentCard.tsx
-// One verification document in the list: type, upload date, status badge,
-// the moderator's comment when rejected, and Delete for pending documents.
-// Tapping the card opens the file.
-
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import {
@@ -71,7 +66,6 @@ export function DocumentCard({
         <StatusBadge status={document.status} />
       </View>
 
-      {/* Moderator's comment — shown for rejected documents */}
       {document.status === 'rejected' && document.reviewComment ? (
         <View style={styles.commentBox}>
           <Ionicons name="chatbox-ellipses-outline" size={14} color={Colors.rejected} />
@@ -79,7 +73,6 @@ export function DocumentCard({
         </View>
       ) : null}
 
-      {/* Only pending documents can be deleted */}
       {document.status === 'pending' ? (
         <View style={styles.footerRow}>
           <TouchableOpacity

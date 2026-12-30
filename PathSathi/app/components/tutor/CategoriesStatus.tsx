@@ -1,8 +1,3 @@
-// components/tutor/CategoriesStatus.tsx
-// Small inline loading / error + Retry row for the categories list.
-// Shown in place of the Subject and Class Level chips while they load or fail.
-// Used by FilterSheet and the Edit Profile screen.
-
 import React from 'react';
 import {
     ActivityIndicator,

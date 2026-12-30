@@ -1,10 +1,3 @@
-// hooks/useReviews.ts
-// State for the reviews section on the Tutor Detail screen.
-//
-// Loads reviews and the can-review flag together on first mount.
-// On a successful submit the new review is prepended to the list and the
-// tutor's running average is updated locally — no full reload needed.
-
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { canReviewTutor, getTutorReviews, submitReview } from '../services/studentApi';
 import type { Review } from '../types/student';
@@ -13,15 +6,12 @@ interface State {
   status: 'loading' | 'success' | 'error';
   reviews: Review[];
   error: string | null;
-  // running average kept in sync locally after a submit
   rating: number;
   reviewCount: number;
-  // permission flag — true once we confirm the student may review
   canReview: boolean;
-  // form state
   submitting: boolean;
   submitError: string | null;
-  submitted: boolean; // true after a successful submit (hides the form)
+  submitted: boolean;
 }
 
 type Action =
@@ -102,14 +92,12 @@ export function useReviews(tutorId: string, tutorRating: number, tutorReviewCoun
   const load = useCallback(async () => {
     dispatch({ type: 'FETCH_START' });
     try {
-      // Both calls run in parallel — reviews list + can-review flag.
       const [reviews, canReviewRes] = await Promise.all([
         getTutorReviews(tutorId),
         canReviewTutor(tutorId),
       ]);
       if (!mountedRef.current) return;
 
-      // Recompute average from the fetched list so the display is consistent.
       const count = reviews.length;
       const avg = count > 0
         ? Math.round((reviews.reduce((s, r) => s + r.rating, 0) / count) * 10) / 10

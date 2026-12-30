@@ -1,6 +1,3 @@
-// components/tutor/LoadingState.tsx
-// Full-screen (or container-filling) loading indicator.
-
 import React from 'react';
 import { View, ActivityIndicator, Text, StyleSheet } from 'react-native';
 import { Colors, Typography, Spacing } from '../../constants/theme';

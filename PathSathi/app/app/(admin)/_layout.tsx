@@ -1,7 +1,3 @@
-// app/(admin)/_layout.tsx
-// Bottom-tab navigator for the Admin module.
-// Five tabs: Dashboard, Users, Moderators, Categories, Escalations.
-
 import React, { useEffect } from 'react';
 import { Tabs, usePathname } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -19,7 +15,6 @@ export default function AdminLayout() {
 function AdminTabs() {
   const { openCount, refreshCount } = useEscalationCount();
 
-  // Count again whenever the admin moves to another screen.
   const pathname = usePathname();
   useEffect(() => { refreshCount(); }, [pathname, refreshCount]);
 
@@ -83,7 +78,6 @@ function AdminTabs() {
           tabBarIcon: ({ color, size }) => (
             <Ionicons name="warning-outline" size={size} color={color} />
           ),
-          // Number of open cases; no badge when there are none
           tabBarBadge: openCount > 0 ? openCount : undefined,
           tabBarAccessibilityLabel: `Escalations, ${openCount} open`,
         }}
@@ -96,4 +90,3 @@ function AdminTabs() {
     </Tabs>
   );
 }
-

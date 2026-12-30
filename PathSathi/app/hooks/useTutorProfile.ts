@@ -1,6 +1,3 @@
-// hooks/useTutorProfile.ts
-// Fetches and updates the current tutor's profile.
-
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { TutorProfile } from '../types/tutor';
 import { getMyProfile, updateMyProfile } from '../services/tutorApi';
@@ -84,7 +81,6 @@ export function useTutorProfile(): UseTutorProfileReturn {
   };
 }
 
-/** Standalone helper – checks whether any required profile field is missing. */
 export function checkProfileIncomplete(profile: TutorProfile): boolean {
   return (
     !profile.name.trim() ||

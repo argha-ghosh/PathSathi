@@ -1,8 +1,3 @@
-// app/(admin)/users/index.tsx
-// ManageUsersScreen — searchable, filterable list of all platform users.
-//
-// States: loading → ErrorView → EmptyView → FlatList of users + Load more
-
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
@@ -67,7 +62,6 @@ export default function ManageUsersScreen() {
     [searchText, roleFilter, statusFilter],
   );
 
-  // Fresh fetch — resets page to 1
   const fetchFresh = useCallback(async (filters: UserFilters) => {
     setError(null);
     setLoading(true);
@@ -85,7 +79,6 @@ export default function ManageUsersScreen() {
     }
   }, []);
 
-  // Load more — appends next page
   async function fetchMore() {
     if (loadingMore || users.length >= total) return;
     const nextPage = page + 1;
@@ -102,13 +95,11 @@ export default function ManageUsersScreen() {
     }
   }
 
-  // Re-fetch when role or status filter changes immediately
   useEffect(() => {
     void fetchFresh({ search: searchText, role: roleFilter, status: statusFilter });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roleFilter, statusFilter]);
 
-  // Debounce search
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {

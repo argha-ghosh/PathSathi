@@ -1,5 +1,3 @@
-// scripts/createdb.js
-// One-time script to create the pathsathi database if it does not exist.
 // Run BEFORE migrate: node scripts/createdb.js
 // Uses the DATABASE_URL from .env but connects to 'postgres' (the default DB).
 
@@ -10,9 +8,8 @@ const { Client } = require('pg');
 
 async function run() {
   const url = new URL(process.env.DATABASE_URL);
-  const dbName = url.pathname.replace('/', ''); // e.g. "pathsathi"
+  const dbName = url.pathname.replace('/', '');
 
-  // Connect to the default postgres database to run CREATE DATABASE
   url.pathname = '/postgres';
   const client = new Client({ connectionString: url.toString(),
     ssl: process.env.DATABASE_URL.includes('sslmode=require')
