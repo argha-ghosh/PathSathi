@@ -1,7 +1,3 @@
-// app/(auth)/register.tsx
-// Unified registration screen – handles both Tutor and Student roles.
-// Role is passed via query param: /(auth)/register?role=tutor or ?role=student
-
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
@@ -33,6 +29,17 @@ import { useAuth } from '../../context/AuthContext';
 import { ApiError } from '../../services/api';
 import { AuthError } from '../../services/authApi';
 
+type Role = 'student' | 'tutor';
+
+const ROLE_OPTIONS: {
+  value: Role;
+  label: string;
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+}[] = [
+  { value: 'student', label: 'Student', icon: 'person-outline' },
+  { value: 'tutor', label: 'Tutor', icon: 'school-outline' },
+];
+
 interface FormErrors {
   name?: string;
   email?: string;
@@ -44,7 +51,7 @@ interface FormErrors {
 export default function RegisterScreen() {
   const { registerTutor, registerStudent, authLoading } = useAuth();
   const { role: roleParam } = useLocalSearchParams<{ role?: string }>();
-  const role: 'tutor' | 'student' = roleParam === 'tutor' ? 'tutor' : 'student';
+  const [role, setRole] = useState<Role>(roleParam === 'tutor' ? 'tutor' : 'student');
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -97,6 +104,13 @@ export default function RegisterScreen() {
 
   function clearError(field: keyof FormErrors) {
     setErrors((prev) => ({ ...prev, [field]: undefined }));
+    setGlobalError('');
+  }
+
+  // Switching role keeps what was typed but removes old error messages.
+  function handleRoleChange(next: Role) {
+    setRole(next);
+    setErrors({});
     setGlobalError('');
   }
 
@@ -159,16 +173,32 @@ export default function RegisterScreen() {
                 : 'Join as a tutor and find students near you'}
             </Text>
 
-            {/* Role badge */}
-            <View style={styles.roleBadge}>
-              <Ionicons
-                name={isStudent ? 'person-outline' : 'school-outline'}
-                size={14}
-                color={Colors.primary}
-              />
-              <Text style={styles.roleBadgeText}>
-                {isStudent ? 'Student Account' : 'Tutor Account'}
-              </Text>
+            {/* Role buttons */}
+            <View style={styles.roleRow} accessibilityRole="radiogroup">
+              {ROLE_OPTIONS.map((option) => {
+                const selected = role === option.value;
+                return (
+                  <TouchableOpacity
+                    key={option.value}
+                    style={[styles.roleButton, selected && styles.roleButtonSelected]}
+                    onPress={() => handleRoleChange(option.value)}
+                    disabled={authLoading}
+                    activeOpacity={0.85}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`Register as a ${option.label.toLowerCase()}`}
+                    accessibilityState={{ checked: selected, disabled: authLoading }}
+                  >
+                    <Ionicons
+                      name={option.icon}
+                      size={18}
+                      color={selected ? Colors.textInverse : Colors.textSecondary}
+                    />
+                    <Text style={[styles.roleButtonText, selected && styles.roleButtonTextSelected]}>
+                      {option.label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
             {/* Global error */}
@@ -452,22 +482,29 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
     lineHeight: Typography.base * 1.5,
   },
-  roleBadge: {
+  roleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
-    alignSelf: 'flex-start',
-    backgroundColor: Colors.primarySurface,
-    borderRadius: Radius.full,
-    paddingVertical: 4,
-    paddingHorizontal: Spacing.sm,
+    backgroundColor: Colors.border,
+    borderRadius: Radius.lg,
+    padding: 3,
     marginBottom: Spacing.lg,
   },
-  roleBadgeText: {
-    fontSize: Typography.sm,
-    fontWeight: Typography.semiBold,
-    color: Colors.primary,
+  roleButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.xs,
+    height: TouchTarget,
+    borderRadius: Radius.md,
   },
+  roleButtonSelected: { backgroundColor: Colors.primary },
+  roleButtonText: {
+    fontSize: Typography.base,
+    fontWeight: Typography.semiBold,
+    color: Colors.textSecondary,
+  },
+  roleButtonTextSelected: { color: Colors.textInverse },
   errorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
