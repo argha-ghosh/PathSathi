@@ -16,7 +16,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://your-api-url-here.com"
+        "EXPO_PUBLIC_API_URL": "https://suitcase-nugget-marlin.ngrok-free.dev"
       }
     },
     "production": {
