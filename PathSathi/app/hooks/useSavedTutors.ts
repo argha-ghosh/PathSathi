@@ -1,13 +1,3 @@
-// hooks/useSavedTutors.ts
-// Server-backed replacement for the old in-memory useBookmarks.
-// Saved tutors live only in the saved_tutors table via the API — never in
-// AsyncStorage or module state.
-//
-// Reducer state:
-//   status    'loading' | 'success' | 'error' for the saved list
-//   tutors    the saved tutors, newest save first
-//   mutating  tutor id currently being saved/unsaved (buttons disable)
-
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { getSavedTutors, saveTutor, unsaveTutor } from '../services/studentApi';
@@ -49,7 +39,6 @@ function reducer(state: State, action: Action): State {
     case 'SAVE_START':
       return { ...state, mutatingId: action.tutorId };
     case 'SAVE_SUCCESS':
-      // Most recent save first, mirroring the server's ordering.
       return {
         ...state,
         status: 'success',
@@ -94,11 +83,8 @@ export function useSavedTutors() {
     }
   }, []);
 
-  // First mount and every return to a student tab.
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  // Saves a tutor; returns false (and surfaces the message) when the server
-  // rejects the call, e.g. 409 ALREADY_SAVED.
   const save = useCallback(async (tutorId: string): Promise<boolean> => {
     dispatch({ type: 'SAVE_START', tutorId });
     try {
@@ -127,7 +113,6 @@ export function useSavedTutors() {
     }
   }, []);
 
-  // Toggle for the bookmark buttons; the screens own any confirmation.
   const toggle = useCallback(
     async (tutorId: string): Promise<boolean> => {
       return state.tutors.some((t) => t.id === tutorId) ? unsave(tutorId) : save(tutorId);

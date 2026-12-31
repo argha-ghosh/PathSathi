@@ -1,16 +1,5 @@
-// lib/errorHandler.js
-// Central Express error-handling middleware.
-// All errors thrown with { status, code, message } are formatted consistently.
-// Shape: { "error": "CODE", "message": "human-readable text" }
-
 'use strict';
 
-/**
- * Create a structured API error.
- * @param {number} status  HTTP status code
- * @param {string} code    Machine-readable code (e.g. "NOT_FOUND")
- * @param {string} message Human-readable message
- */
 function createError(status, code, message) {
   const err = new Error(message);
   err.status = status;
@@ -18,9 +7,6 @@ function createError(status, code, message) {
   return err;
 }
 
-/**
- * Express error handler — must be registered LAST (after all routes).
- */
 function errorHandler(err, req, res, _next) {
   const status = err.status || 500;
   const code = err.code || 'INTERNAL_ERROR';

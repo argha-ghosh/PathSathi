@@ -1,7 +1,3 @@
-// components/admin/ConfirmModal.tsx
-// Modal overlay with title, message, cancel and confirm buttons.
-// Used before any destructive action (suspend, ban, remove moderator, delete category).
-
 import React from 'react';
 import {
   Modal,
@@ -42,7 +38,6 @@ export default function ConfirmModal({
       animationType="fade"
       onRequestClose={onCancel}
     >
-      {/* Dimmed backdrop — tapping it cancels */}
       <Pressable style={styles.backdrop} onPress={loading ? undefined : onCancel}>
         {/* Stop tap-through on the card itself */}
         <Pressable style={styles.card}>

@@ -1,12 +1,3 @@
-// app/(student)/profile.tsx
-// Student profile screen.
-// Profile photo: tap the avatar to pick from gallery or take a photo with
-// the native camera via expo-image-picker (already installed).
-// Permission model mirrors the Week 9 lab:
-//   - ask at the moment of need (not on app start)
-//   - handle undetermined / granted / denied gracefully
-//   - denied → explain and carry on without crashing
-
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -38,7 +29,7 @@ const PHOTO_OPTIONS: ImagePicker.ImagePickerOptions = {
   mediaTypes: ['images'],
   allowsEditing: true,
   aspect: [1, 1],
-  quality: 0.3, // keep the base64 small — same reason as lab §3.2
+  quality: 0.3, // keep the base64 small
   base64: true,
 };
 
@@ -60,9 +51,6 @@ export default function StudentProfileScreen() {
     router.replace('/(auth)/login' as never);
   }
 
-  // ── Photo picker ─────────────────────────────────────────────────
-  // Opens an Alert with two choices: camera or gallery.
-  // Follows the Week 9 lab permission model exactly.
   function handleChangePhoto() {
     // The desktop web build has no choice dialog, so it opens the file picker.
     if (Platform.OS === 'web') {
@@ -77,18 +65,16 @@ export default function StudentProfileScreen() {
   }
 
   async function takePhoto() {
-    // 1. Ask at the moment of need — only when the user taps
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
 
     if (status === 'denied') {
-      // Denied: explain and carry on without crashing
       showMessage(
         'Camera permission needed',
         'Allow camera access for PathSathi in your device Settings to take a profile photo.',
       );
       return;
     }
-    if (status !== 'granted') return; // undetermined edge case
+    if (status !== 'granted') return;
 
     await saveResult(await ImagePicker.launchCameraAsync(PHOTO_OPTIONS));
   }
@@ -122,7 +108,7 @@ export default function StudentProfileScreen() {
         phone: user.phone,
         photo: dataUri,
       });
-      await refreshUser();   // pull the saved photo back into context
+      await refreshUser();
     } catch (err) {
       showMessage('Error', err instanceof Error ? err.message : 'Failed to save photo.');
     }
@@ -130,7 +116,6 @@ export default function StudentProfileScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-      {/* Top bar */}
       <View style={styles.topBar}>
         <Pressable style={styles.topBarBtn} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={20} color={Colors.textInverse} />
@@ -147,7 +132,6 @@ export default function StudentProfileScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        {/* Hero — avatar is tappable */}
         <View style={styles.hero}>
           <Pressable
             onPress={handleChangePhoto}
@@ -162,7 +146,6 @@ export default function StudentProfileScreen() {
                 <Text style={styles.avatarText}>{getInitials(user?.name ?? '?')}</Text>
               </View>
             )}
-            {/* Camera badge */}
             <View style={styles.cameraBadge}>
               <Ionicons name="camera" size={14} color={Colors.textInverse} />
             </View>
@@ -171,7 +154,6 @@ export default function StudentProfileScreen() {
           <Text style={styles.photoHint}>Tap photo to change</Text>
         </View>
 
-        {/* Contact card */}
         <View style={styles.card}>
           <ContactRow
             icon="mail-outline"
@@ -186,7 +168,6 @@ export default function StudentProfileScreen() {
           />
         </View>
 
-        {/* Account section */}
         <Text style={styles.sectionLabel}>ACCOUNT</Text>
         <View style={styles.card}>
           <AccountRow
@@ -196,7 +177,6 @@ export default function StudentProfileScreen() {
           />
         </View>
 
-        {/* Quick Actions */}
         <Text style={styles.sectionLabel}>QUICK ACTIONS</Text>
         <View style={styles.card}>
           <QuickActionRow
@@ -214,14 +194,12 @@ export default function StudentProfileScreen() {
           />
         </View>
 
-        {/* Sign Out */}
         <Pressable style={styles.signOutBtn} onPress={handleLogout} accessibilityRole="button">
           <Ionicons name="log-out-outline" size={20} color={Colors.rejected} />
           <Text style={styles.signOutText}>Sign Out</Text>
         </Pressable>
       </ScrollView>
 
-      {/* Edit Modal */}
       <EditProfileModal
         visible={editModalVisible}
         user={user}
@@ -231,10 +209,6 @@ export default function StudentProfileScreen() {
     </SafeAreaView>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Row components (unchanged)
-// ---------------------------------------------------------------------------
 
 function ContactRow({ icon, label, value, subLabel }: {
   icon: React.ComponentProps<typeof Ionicons>['name'];
@@ -288,10 +262,6 @@ function QuickActionRow({ icon, title, subtitle, onPress }: {
     </Pressable>
   );
 }
-
-// ---------------------------------------------------------------------------
-// EditProfileModal — name + phone (photo handled via avatar tap above)
-// ---------------------------------------------------------------------------
 
 function EditProfileModal({ visible, user, onClose, onSaved }: {
   visible: boolean;
@@ -407,10 +377,6 @@ function EditProfileModal({ visible, user, onClose, onSaved }: {
     </Modal>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },

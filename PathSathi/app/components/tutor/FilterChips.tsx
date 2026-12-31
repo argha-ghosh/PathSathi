@@ -1,6 +1,3 @@
-// components/tutor/FilterChips.tsx
-// Horizontal scrollable row of active filter chips + "Clear all" button.
-
 import React from 'react';
 import {
   ScrollView,
@@ -24,7 +21,6 @@ interface FilterChipsProps {
   onClearAll: () => void;
 }
 
-/** Build the active chip list from the current filters object. */
 function buildChips(filters: PostFilters): FilterChip[] {
   const chips: FilterChip[] = [];
 
@@ -83,7 +79,6 @@ export function FilterChips({ filters, onRemove, onClearAll }: FilterChipsProps)
         </View>
       ))}
 
-      {/* Clear all */}
       <TouchableOpacity
         style={styles.clearAll}
         onPress={onClearAll}

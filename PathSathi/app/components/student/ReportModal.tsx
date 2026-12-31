@@ -1,12 +1,3 @@
-// components/student/ReportModal.tsx
-// Reusable modal for filing a report against a tutor or a tuition post.
-// Triggered from the tutor detail screen top bar, from the applicants modal on
-// the My Posts screen, and from the tutor's tuition post screen.
-//
-// Reasons (matching the server's REPORT_REASONS constant):
-//   fake_profile | scam_or_advance_fee | inappropriate_content | other
-// "Other" requires at least 10 characters of detail.
-
 import React, { useState } from 'react';
 import {
   ActivityIndicator,

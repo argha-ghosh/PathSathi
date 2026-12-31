@@ -1,7 +1,3 @@
-// routes/categories.js
-// GET /api/categories          — all categories, optionally filtered by ?type=subject|class_level
-// GET /api/categories/:type    — shorthand for ?type=
-
 'use strict';
 
 const { Router } = require('express');

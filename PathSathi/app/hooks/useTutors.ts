@@ -1,9 +1,3 @@
-// hooks/useTutors.ts
-// State for the Find Tutors screen, managed with useReducer.
-// The screen owns the filter inputs and calls fetch(filters); this hook only
-// owns request state, so the list always shows loading / error+Retry /
-// empty / success.
-
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { getTutors } from '../services/studentApi';
 import type { TutorFilters, TutorProfilePublic } from '../types/student';

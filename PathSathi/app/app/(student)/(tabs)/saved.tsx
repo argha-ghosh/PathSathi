@@ -1,8 +1,3 @@
-// app/(student)/saved.tsx
-// Saved Tutors — server-backed via GET/POST/DELETE /api/saved-tutors.
-// The old in-memory bookmark store is gone; this list reloads from the API
-// whenever the screen regains focus, and supports pull-to-refresh.
-
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -38,7 +33,6 @@ export default function SavedTutorsScreen() {
     setTimeout(() => setRefreshing(false), 600);
   }
 
-  // Removing a saved tutor is destructive, so ask first.
   function confirmRemove(tutor: TutorProfilePublic) {
     confirmAction({
       title: 'Remove saved tutor',
@@ -51,7 +45,6 @@ export default function SavedTutorsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* Header */}
       <View style={styles.header}>
         <Text style={styles.title}>Saved Tutors</Text>
         <Text style={styles.count}>{tutors.length} saved</Text>
@@ -117,10 +110,6 @@ export default function SavedTutorsScreen() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// SavedCard
-// ---------------------------------------------------------------------------
-
 function SavedCard({
   tutor, busy, onPress, onRemove,
 }: {
@@ -159,7 +148,6 @@ function SavedCard({
             </Text>
           </View>
         </View>
-        {/* Remove bookmark */}
         <Pressable
           onPress={onRemove}
           disabled={busy}
@@ -175,7 +163,6 @@ function SavedCard({
         </Pressable>
       </View>
 
-      {/* Subjects */}
       <View style={cardStyles.chipsRow}>
         {tutor.subjects.slice(0, 3).map((s) => (
           <View key={s} style={cardStyles.chip}>
@@ -187,7 +174,6 @@ function SavedCard({
         )}
       </View>
 
-      {/* Bottom row */}
       <View style={cardStyles.bottomRow}>
         <View>
           <Text style={cardStyles.salary}>{formatSalary(tutor.expectedSalary)}</Text>
@@ -209,10 +195,6 @@ function SavedCard({
     </View>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },

@@ -1,7 +1,3 @@
-// context/moderation.tsx
-// Global state for Moderator dashboard counts and pending tutor verifications.
-// Powered by useReducer + real API calls via services/moderationApi.ts.
-
 import {
   createContext,
   useCallback,
@@ -192,7 +188,6 @@ export function ModerationProvider({ children }: PropsWithChildren) {
         if (mountedRef.current) {
           dispatch({ type: 'DECIDE_SUCCESS', id: userId });
         }
-        // Keep dashboard counts fresh after every decision.
         void refreshDashboard();
         return updated;
       } catch (err) {

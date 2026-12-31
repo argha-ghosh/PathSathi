@@ -1,10 +1,3 @@
-// components/tutor/FilterSheet.tsx
-// Modal bottom-sheet filter panel for the Tuition Board.
-//
-// Subjects and class levels are loaded from GET /api/categories.
-// Areas stay a fixed list (not in the categories table).
-// Salary: shows the server's error message when min > max.
-
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -32,8 +25,6 @@ import { useCategories, withSelected } from '../../hooks/useCategories';
 import { AREAS } from '../../mocks/options';
 import type { PostFilters } from '../../types/tutor';
 import { CategoriesStatus } from './CategoriesStatus';
-
-// ── Component ─────────────────────────────────────────────────────────────
 
 interface FilterSheetProps {
   visible: boolean;
@@ -138,7 +129,6 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
 
         <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
 
-          {/* ── Category loading / error states ─────────────────── */}
           {catLoading || catError ? (
             <CategoriesStatus
               loading={catLoading}
@@ -148,7 +138,6 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
             />
           ) : (
             <>
-              {/* Subject */}
               <FilterSection title="Subject">
                 <ChipRow
                   options={withSelected(subjects, draft.subject ? [draft.subject] : [])}
@@ -157,7 +146,6 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
                 />
               </FilterSection>
 
-              {/* Class Level */}
               <FilterSection title="Class Level">
                 <ChipRow
                   options={withSelected(classLevels, draft.classLevel ? [draft.classLevel] : [])}
@@ -168,12 +156,10 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
             </>
           )}
 
-          {/* Area — fixed list, always shown */}
           <FilterSection title="Area">
             <ChipRow options={AREAS} selected={draft.area} onSelect={(v) => selectSingle('area', v)} />
           </FilterSection>
 
-          {/* Salary range */}
           <FilterSection title="Salary Range (BDT / month)">
             <View style={styles.salaryRow}>
               <View style={[styles.salaryInput, salaryErr ? styles.salaryInputError : null]}>
@@ -237,8 +223,6 @@ export function FilterSheet({ visible, filters, onApply, onClose }: FilterSheetP
   );
 }
 
-// ── Internal sub-components ───────────────────────────────────────────────
-
 function FilterSection({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={sectionStyles.wrapper}>
@@ -280,8 +264,6 @@ function ChipRow({
     </View>
   );
 }
-
-// ── Styles ────────────────────────────────────────────────────────────────
 
 const styles = StyleSheet.create({
   backdrop: {
@@ -326,7 +308,6 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.base,
   },
-  // Salary
   salaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -368,7 +349,6 @@ const styles = StyleSheet.create({
     fontSize: Typography.xs,
     color: Colors.error,
   },
-  // Actions
   actionRow: {
     flexDirection: 'row',
     gap: Spacing.sm,

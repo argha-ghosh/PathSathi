@@ -1,6 +1,3 @@
-// app/(admin)/escalations.tsx
-// EscalationsScreen — admin inbox for open and resolved escalations.
-
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useFocusEffect } from 'expo-router';
 import {
@@ -93,7 +90,7 @@ export default function EscalationsScreen() {
       );
       if (!mountedRef.current) return;
       setItems(data);
-      refreshCount(); // keep the tab badge in step with the list
+      refreshCount();
     } catch (err) {
       if (mountedRef.current)
         setError(err instanceof Error ? err.message : 'Failed to load escalations.');
@@ -102,7 +99,6 @@ export default function EscalationsScreen() {
     }
   }, [refreshCount]);
 
-  // Reload each time the tab is opened, so new cases show up.
   useFocusEffect(useCallback(() => { void fetchList(tab); }, [tab, fetchList]));
 
   // Android back button closes the open case instead of leaving the screen.
@@ -115,7 +111,6 @@ export default function EscalationsScreen() {
     return () => sub.remove();
   }, [detailOpen]));
 
-  // The form is at the bottom, so bring it above the open keyboard.
   useEffect(() => {
     if (keyboardHeight > 0) {
       requestAnimationFrame(() => detailScroll.current?.scrollToEnd({ animated: true }));
@@ -197,7 +192,6 @@ export default function EscalationsScreen() {
     );
   }
 
-  // ── One case, full screen ──
   // A normal view, not a <Modal>: a Modal is a separate Android window, where
   // the keyboard events used by useKeyboardHeight are not reliable.
   if (detailOpen) {
@@ -208,7 +202,6 @@ export default function EscalationsScreen() {
         ) : selected ? (
           <ScrollView
             ref={detailScroll}
-            // Extra space so the keyboard never hides the note or the button
             contentContainerStyle={[
               styles.detail,
               { paddingBottom: Spacing['3xl'] + keyboardHeight },
@@ -216,7 +209,6 @@ export default function EscalationsScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            {/* Header */}
             <View style={styles.detailHeader}>
               <Text style={styles.detailTitle}>Escalation</Text>
               <TouchableOpacity
@@ -228,7 +220,6 @@ export default function EscalationsScreen() {
               </TouchableOpacity>
             </View>
 
-            {/* User */}
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>User</Text>
               <Text style={styles.sectionValue}>{selected.userName}</Text>
@@ -236,14 +227,12 @@ export default function EscalationsScreen() {
               <StatusBadge status={selected.userStatus as BadgeStatus} />
             </View>
 
-            {/* Reason */}
             <View style={styles.section}>
               <Text style={styles.sectionLabel}>Reason</Text>
               <Text style={styles.sectionValue}>{selected.reason}</Text>
               <Text style={styles.sectionSub}>Source: {selected.source}</Text>
             </View>
 
-            {/* Related report */}
             {selected.reportId ? (
               <View style={styles.section}>
                 <Text style={styles.sectionLabel}>Related Report</Text>
@@ -254,7 +243,6 @@ export default function EscalationsScreen() {
               </View>
             ) : null}
 
-            {/* Warnings */}
             {selected.warnings && selected.warnings.length > 0 ? (
               <View style={styles.section}>
                 <Text style={styles.sectionLabel}>
@@ -274,7 +262,6 @@ export default function EscalationsScreen() {
               </View>
             ) : null}
 
-            {/* Resolve form — open only */}
             {selected.status === 'open' ? (
               <View style={styles.section}>
                 <Text style={styles.sectionLabel}>Resolve</Text>
@@ -337,7 +324,6 @@ export default function EscalationsScreen() {
           </ScrollView>
         ) : null}
 
-        {/* Confirm suspend / ban */}
         <ConfirmModal
           visible={!!confirmRes}
           title={confirmRes === 'ban' ? 'Ban User' : 'Suspend User'}
@@ -363,7 +349,6 @@ export default function EscalationsScreen() {
   return (
     <ScreenContainer padHorizontal={false}>
 
-      {/* ── Tab switcher with open badge ── */}
       <View style={styles.tabRow}>
         {(['open', 'resolved'] as EscStatus[]).map((t) => (
           <TouchableOpacity
@@ -385,7 +370,6 @@ export default function EscalationsScreen() {
         ))}
       </View>
 
-      {/* ── List ── */}
       {loading ? (
         <LoadingView message="Loading escalations…" />
       ) : error ? (

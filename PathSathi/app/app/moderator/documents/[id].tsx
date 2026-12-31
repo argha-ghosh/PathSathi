@@ -1,7 +1,3 @@
-// app/moderator/documents/[id].tsx
-// Review one document: view the file (images full screen, PDFs in the phone's
-// viewer), then approve it, or reject it with a comment the tutor will see.
-
 import {
   DOC_TYPE_NAMES,
   EmptyState,
@@ -50,7 +46,6 @@ export default function DocumentReviewScreen() {
     else router.replace('/moderator/documents');
   }
 
-  // ── Decision saved ──────────────────────────────────────────────
   if (result) {
     const approved = result.document.status === 'approved';
     return (
@@ -173,7 +168,6 @@ export default function DocumentReviewScreen() {
           </Text>
         </View>
 
-        {/* The file */}
         {doc.fileKind === 'image' ? (
           <Pressable
             style={styles.imageButton}
@@ -221,7 +215,6 @@ export default function DocumentReviewScreen() {
           </View>
         ) : null}
 
-        {/* Decision */}
         {!rejecting ? (
           <>
             <Pressable

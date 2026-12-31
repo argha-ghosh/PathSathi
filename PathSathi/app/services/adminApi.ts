@@ -1,8 +1,3 @@
-// services/adminApi.ts
-// Real API calls for the Admin module.
-// All functions use the shared apiClient from services/api.ts.
-// ApiError is re-exported from there — do not define a local one.
-
 import { apiClient, ApiError } from './api';
 export { ApiError };
 
@@ -17,13 +12,11 @@ import type {
   UserStatus,
 } from '../types/admin';
 
-// ── GET /api/admin/stats ─────────────────────────────────────────
 export async function getAdminStats(): Promise<PlatformStats> {
   const { data } = await apiClient.get<PlatformStats>('/api/admin/stats');
   return data;
 }
 
-// ── GET /api/admin/users ─────────────────────────────────────────
 export async function getUsers(
   filters: UserFilters,
   page = 1,
@@ -41,13 +34,11 @@ export async function getUsers(
   return data;
 }
 
-// ── GET /api/admin/users/:id ─────────────────────────────────────
 export async function getUserById(id: string): Promise<AdminUser> {
   const { data } = await apiClient.get<AdminUser>(`/api/admin/users/${id}`);
   return data;
 }
 
-// ── PATCH /api/admin/users/:id/status ───────────────────────────
 export async function updateUserStatus(
   id: string,
   status: UserStatus,
@@ -59,13 +50,11 @@ export async function updateUserStatus(
   return data;
 }
 
-// ── GET /api/admin/moderators ────────────────────────────────────
 export async function getModerators(): Promise<Moderator[]> {
   const { data } = await apiClient.get<Moderator[]>('/api/admin/moderators');
   return data;
 }
 
-// ── POST /api/admin/moderators ───────────────────────────────────
 export async function createModerator(
   form: CreateModeratorForm,
 ): Promise<Moderator> {
@@ -77,13 +66,10 @@ export async function createModerator(
   return data;
 }
 
-// ── DELETE /api/admin/moderators/:id ────────────────────────────
 export async function deleteModerator(id: string): Promise<void> {
   await apiClient.delete(`/api/admin/moderators/${id}`);
 }
 
-// ── GET /api/categories?type= ────────────────────────────────────
-// Categories list comes from the shared GET /api/categories endpoint.
 export async function getCategories(type: CategoryType): Promise<Category[]> {
   const { data } = await apiClient.get<Category[]>('/api/categories', {
     params: { type },
@@ -91,7 +77,6 @@ export async function getCategories(type: CategoryType): Promise<Category[]> {
   return data;
 }
 
-// ── POST /api/admin/categories ───────────────────────────────────
 export async function createCategory(
   name: string,
   type: CategoryType,
@@ -103,7 +88,6 @@ export async function createCategory(
   return data;
 }
 
-// ── PATCH /api/admin/categories/:id ─────────────────────────────
 export async function updateCategory(
   id: string,
   name: string,
@@ -115,7 +99,6 @@ export async function updateCategory(
   return data;
 }
 
-// ── DELETE /api/admin/categories/:id ────────────────────────────
 export async function deleteCategory(id: string): Promise<void> {
   await apiClient.delete(`/api/admin/categories/${id}`);
 }

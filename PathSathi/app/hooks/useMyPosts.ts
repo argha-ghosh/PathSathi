@@ -1,10 +1,3 @@
-// hooks/useMyPosts.ts
-// State for the My Posts screen: my posts, creating a post, opening/closing
-// a post, loading one post's applicants, and accepting/rejecting an applicant.
-//
-// Identity is never passed in: the server derives it from the JWT, and this
-// hook simply calls the studentApi functions.
-
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import {
@@ -84,7 +77,6 @@ function reducer(state: State, action: Action): State {
     case 'FETCH_START':
       return { ...state, status: 'loading', error: null };
     case 'FETCH_SUCCESS':
-      // Also ends a failed open/close or accept/reject, so its buttons work again.
       return {
         ...state,
         status: 'success',
@@ -109,7 +101,6 @@ function reducer(state: State, action: Action): State {
         ...state,
         creating: false,
         status: 'success',
-        // Newest first, exactly like the server's ordering.
         posts: [action.post, ...state.posts],
       };
     case 'CREATE_ERROR':
@@ -195,7 +186,6 @@ export function useMyPosts() {
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
 
-  // Returns the created post, or null when the server rejected the payload.
   const create = useCallback(async (payload: CreatePostPayload): Promise<StudentTuitionPost | null> => {
     dispatch({ type: 'CREATE_START' });
     try {

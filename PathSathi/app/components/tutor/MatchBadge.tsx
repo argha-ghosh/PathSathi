@@ -1,8 +1,3 @@
-// components/tutor/MatchBadge.tsx
-// "3 of 4 match" plus small chips for what matched (Subject, Class, Area,
-// Salary). Shown inside a PostCard on the Recommended list.
-// Green when every preference I set matches.
-
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -16,7 +11,6 @@ export const MATCH_LABELS: Record<MatchKey, string> = {
   salary:     'Salary',
 };
 
-/** Text used both on screen and for screen readers. */
 export function matchSummary(score: number, maxScore: number): string {
   return `${score} of ${maxScore} match`;
 }

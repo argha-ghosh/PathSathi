@@ -1,8 +1,3 @@
--- Migration 103: a tuition post can ask for more than one subject
---
--- Before: tuition_posts.subject  TEXT    (one subject only)
--- Now:    tuition_posts.subjects TEXT[]  (one or more subjects)
---
 -- Every old post keeps its subject: it is copied into the new list.
 -- The old subject column stays and holds the first subject of the list,
 -- so an app that was installed before this change still works.

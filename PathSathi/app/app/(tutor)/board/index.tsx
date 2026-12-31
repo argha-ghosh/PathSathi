@@ -34,7 +34,6 @@ import {
 } from '../../../constants/theme';
 import type { PostFilters, TuitionPost } from '../../../types/tutor';
 
-// Board / Recommended switch at the top of this screen (not a new bottom tab).
 type BoardView = 'board' | 'recommended';
 const VIEW_TABS: Tab<BoardView>[] = [
   { key: 'board',       label: 'Board' },
@@ -100,11 +99,9 @@ export default function BoardScreen() {
     );
   }
 
-  // Load More footer — rendered inside the FlatList so it scrolls with the list
   function renderFooter() {
     if (loading) return null;
 
-    // Load-more error: show inline error with a Retry link
     if (loadMoreError) {
       return (
         <View style={styles.footerError}>
@@ -121,7 +118,6 @@ export default function BoardScreen() {
       );
     }
 
-    // Still loading more — spinner
     if (loadingMore) {
       return (
         <View style={styles.footerLoading}>
@@ -131,10 +127,8 @@ export default function BoardScreen() {
       );
     }
 
-    // All loaded — nothing to show
     if (allLoaded) return null;
 
-    // Load More button — only shown when there are more posts to fetch
     if (data.length > 0) {
       return (
         <TouchableOpacity
@@ -375,7 +369,6 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing['2xl'],
   },
   listContentEmpty: { flex: 1 },
-  // Load More footer styles
   loadMoreButton: {
     flexDirection: 'row',
     alignItems: 'center',

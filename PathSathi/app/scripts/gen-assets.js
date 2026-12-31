@@ -1,6 +1,3 @@
-// scripts/gen-assets.js
-// Renders assets/logo.svg into the PNG assets Expo needs (icon, adaptive icon,
-// splash, favicon, in-app logo) using headless Chrome.
 // Run from app/: node scripts/gen-assets.js   (set CHROME_PATH if Chrome is elsewhere)
 
 const fs = require('fs');
@@ -44,11 +41,8 @@ const box = (s, svgStr) => `<div style="width:${s}px;height:${s}px">${svgStr}</d
 render('icon.png', 1024, 1024, box(1024, svgWith({ square: true })));
 // Android adaptive foreground: mark only, inside the 66% safe zone
 render('adaptive-icon.png', 1024, 1024, box(1024, svgWith({ markOnly: true, scale: 0.72 })));
-// In-app logo
 render('logo.png', 512, 512, box(512, svgWith({})));
-// Favicon
 render('favicon.png', 48, 48, box(48, svgWith({})));
-// Splash: logo tile + wordmark on white
 render('splash.png', 1024, 1024, `
   <div style="width:1024px;height:1024px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:'Segoe UI',Roboto,Arial,sans-serif">
     ${box(360, svgWith({}))}

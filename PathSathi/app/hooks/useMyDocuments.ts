@@ -1,15 +1,3 @@
-// hooks/useMyDocuments.ts
-// State for the Verification Documents screen, managed with useReducer.
-//
-// One reducer holds:
-//   - the list:   status 'loading' | 'success' | 'error', documents, error
-//   - refreshing: pull-to-refresh / focus refresh running (list stays visible)
-//   - uploading:  an upload is running (Upload button disabled)
-//   - deletingId: which document is being deleted
-//
-// Every change goes through dispatch({ type: ... }), so each state change
-// has a name and is easy to follow in the reducer below.
-
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { deleteDocument, getMyDocuments, uploadDocument } from '../services/tutorApi';
@@ -23,7 +11,7 @@ interface State {
   documents: TutorDocument[];
   error: string | null;
   refreshing: boolean;
-  fetchedAt: number;          // when the fileUrl links were created
+  fetchedAt: number;
   uploading: boolean;
   uploadError: string | null;
   deletingId: string | null;
@@ -57,7 +45,6 @@ const initialState: State = {
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'FETCH_START':
-      // silent = we already have a list; keep showing it while refreshing.
       return action.silent
         ? { ...state, refreshing: true }
         : { ...state, status: 'loading', error: null };
@@ -75,7 +62,6 @@ function reducer(state: State, action: Action): State {
     case 'UPLOAD_START':
       return { ...state, uploading: true, uploadError: null };
     case 'UPLOAD_SUCCESS':
-      // Newest first, so the new document goes to the top.
       return {
         ...state,
         uploading: false,
@@ -89,7 +75,6 @@ function reducer(state: State, action: Action): State {
     case 'DELETE_START':
       return { ...state, deletingId: action.id, deleteError: null };
     case 'DELETE_SUCCESS':
-      // The server returns 204 with no body, so we remove it ourselves.
       return {
         ...state,
         deletingId: null,
@@ -116,7 +101,6 @@ export function useMyDocuments() {
     return () => { mountedRef.current = false; };
   }, []);
 
-  // Returns the fresh list (or null on failure) so callers can use new links.
   const load = useCallback(async (): Promise<TutorDocument[] | null> => {
     dispatch({ type: 'FETCH_START', silent: loadedOnceRef.current });
     try {
@@ -134,7 +118,6 @@ export function useMyDocuments() {
     }
   }, []);
 
-  // First open, and every time the screen comes back into focus.
   useFocusEffect(
     useCallback(() => {
       void load();

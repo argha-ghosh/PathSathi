@@ -1,8 +1,3 @@
-// app/moderator/users/[id].tsx
-// User Warnings (strike system): one student's or tutor's full warning
-// history, the active count, a form to issue a warning, and Revoke.
-// Opened from a report, from a tutor application or from a document.
-
 import {
   EmptyState,
   ErrorState,
@@ -110,7 +105,6 @@ export default function UserWarningsScreen() {
           />
         }
       >
-        {/* Who, and how many strikes */}
         <View style={styles.card}>
           <Text style={styles.name}>{user.name}</Text>
           <Text style={styles.meta}>{user.email}</Text>
@@ -142,7 +136,6 @@ export default function UserWarningsScreen() {
           </View>
         )}
 
-        {/* Issue form */}
         <View style={styles.card}>
           <Text style={styles.heading}>Issue a Warning</Text>
 
@@ -205,7 +198,6 @@ export default function UserWarningsScreen() {
           </Pressable>
         </View>
 
-        {/* History */}
         <Text style={styles.heading}>Warning History</Text>
         {revokeError ? (
           <Text style={styles.error} accessibilityRole="alert">{revokeError}</Text>

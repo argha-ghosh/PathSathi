@@ -1,11 +1,7 @@
-// hooks/useKeyboardHeight.ts
-// Current on-screen keyboard height in pixels (0 when hidden).
-//
 // On Android (edge-to-edge, Expo SDK 54) the window no longer shrinks for the
 // keyboard, so screens add this height as bottom space in their ScrollView.
 // iOS has "will" events, so the space appears together with the keyboard;
 // Android only has "did" events.
-// Used by the post detail screen and the preferences screen.
 
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform } from 'react-native';

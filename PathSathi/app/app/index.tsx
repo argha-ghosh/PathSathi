@@ -1,6 +1,3 @@
-// app/index.tsx
-// Auth gate – redirects to the appropriate section based on login state and role.
-
 import { Redirect } from 'expo-router';
 import { useAuth } from '../context/AuthContext';
 import { View, ActivityIndicator } from 'react-native';

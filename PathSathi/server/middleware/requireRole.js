@@ -1,7 +1,4 @@
-// middleware/requireRole.js
 // Role-based access guard.  Must come AFTER requireAuth in the middleware chain.
-// Usage:  router.get('/something', requireAuth, requireRole('admin'), handler)
-//         router.get('/other',     requireAuth, requireRole('admin', 'moderator'), handler)
 
 'use strict';
 

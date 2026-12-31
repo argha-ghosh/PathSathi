@@ -1,7 +1,3 @@
-// components/admin/FilterChips.tsx
-// Horizontal scrollable row of filter chip buttons.
-// Only one chip is active at a time (single-select).
-
 import React from 'react';
 import {
   ScrollView,
@@ -18,13 +14,12 @@ interface Option<T extends string> {
 }
 
 interface FilterChipsProps<T extends string> {
-  label?: string;           // optional row label (e.g. "Role:")
+  label?: string;
   options: Option<T>[];
   selected: T;
   onSelect: (value: T) => void;
 }
 
-// Generic component so the same chip row works for Role, Status, etc.
 export default function FilterChips<T extends string>({
   label,
   options,

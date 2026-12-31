@@ -1,7 +1,3 @@
-// services/authApi.ts
-// Auth service — login, register, logout for all roles.
-// Real API calls when EXPO_PUBLIC_API_URL is set; in-memory mock otherwise.
-
 import {
   USERS_STORE,
   findUserByEmailAndRole,
@@ -31,7 +27,6 @@ export class AuthError extends Error {
   }
 }
 
-// POST /auth/login
 export async function login(
   email: string,
   password: string,
@@ -54,7 +49,6 @@ export async function login(
   };
 }
 
-// POST /auth/register (tutor)
 export async function registerTutor(
   name: string,
   email: string,
@@ -81,7 +75,6 @@ export async function registerTutor(
 
   USERS_STORE.push(newUser);
 
-  // Create a blank profile for the new tutor
   PROFILE_STORE.value = {
     id: newUser.id,
     name: newUser.name,
@@ -102,7 +95,6 @@ export async function registerTutor(
   return { id: newUser.id, email: newUser.email, name: newUser.name, role: 'tutor' };
 }
 
-// POST /auth/register (student)
 export async function registerStudent(
   name: string,
   email: string,
@@ -140,13 +132,11 @@ export async function registerStudent(
   };
 }
 
-// POST /auth/logout
 export async function logout(): Promise<void> {
   await delay(200);
   setCurrentUserId(null);
 }
 
-// PUT /auth/profile
 export async function updateProfile(
   _id: string,
   data: { name: string; phone?: string; photo?: string | null },

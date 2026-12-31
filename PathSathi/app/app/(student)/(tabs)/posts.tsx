@@ -1,14 +1,3 @@
-// app/(student)/posts.tsx
-// My Posts — real API only:
-//   list      GET    /api/posts/mine            (applicantCount per post)
-//   create    POST   /api/posts                 (form incl. migration-100 fields)
-//   status    PATCH  /api/posts/:id/status      (open ⇄ closed, owner only)
-//   applicants GET    /api/posts/:id/applications
-//   decide    PATCH  /api/applications/:id/status (accept closes the post server-side)
-// Subjects and class levels come from useCategories; the area field is free
-// text because areas are not a managed category. The bookings tab and its
-// mock code are gone — booking was outside the approved scope.
-
 import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
@@ -76,7 +65,6 @@ export default function MyPostsScreen() {
       clearCreateError();
       setShowCreateModal(true);
 
-      // Remove the query parameter after opening
       router.setParams({ create: undefined });
     }
   }, [params.create]);
@@ -97,7 +85,6 @@ export default function MyPostsScreen() {
     });
   }
 
-  // Closing/reopening a post changes who can apply — confirm first.
   function confirmPostStatus(post: StudentTuitionPost, next: 'open' | 'closed') {
     const verb = next === 'closed' ? 'Close' : 'Reopen';
     confirmAction({
@@ -141,7 +128,6 @@ export default function MyPostsScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* Header */}
       <View style={styles.header}>
         <Text style={styles.pageTitle}>My Posts</Text>
         <Pressable
@@ -206,7 +192,6 @@ export default function MyPostsScreen() {
         />
       )}
 
-      {/* Create Post Modal */}
       <CreatePostModal
         visible={showCreateModal}
         creating={creating}
@@ -216,7 +201,6 @@ export default function MyPostsScreen() {
         create={create}
       />
 
-      {/* Applicants Modal */}
       {applicantsPost && (
         <ApplicantsModal
           post={applicantsPost}
@@ -231,7 +215,6 @@ export default function MyPostsScreen() {
         />
       )}
 
-      {/* Report Modal — triggered from the applicants list */}
       {reportTarget && (
         <ReportModal
           visible
@@ -247,10 +230,6 @@ export default function MyPostsScreen() {
     </SafeAreaView>
   );
 }
-
-// ---------------------------------------------------------------------------
-// PostCard
-// ---------------------------------------------------------------------------
 
 function PostCard({
   post, busy, onViewApplicants, onToggleStatus, onDelete,
@@ -337,10 +316,6 @@ function MetaChip({ icon, label }: { icon: React.ComponentProps<typeof Ionicons>
     </View>
   );
 }
-
-// ---------------------------------------------------------------------------
-// ApplicantsModal
-// ---------------------------------------------------------------------------
 
 function ApplicantsModal({
   post, applicants, status, error, decidingAppId, onClose, onRetry, onDecide, onReport,
@@ -455,7 +430,6 @@ function ApplicantsModal({
                     </Pressable>
                   </View>
                 )}
-                {/* Report button — available for any applicant regardless of status */}
                 <Pressable
                   style={modalStyles.reportBtn}
                   onPress={() => onReport(app.tutorId, app.tutor.name)}
@@ -473,10 +447,6 @@ function ApplicantsModal({
     </Modal>
   );
 }
-
-// ---------------------------------------------------------------------------
-// CreatePostModal
-// ---------------------------------------------------------------------------
 
 const MAX_SUBJECTS = 10; // same limit as the server
 
@@ -529,7 +499,6 @@ function CreatePostModal({
     setErrors((prev) => ({ ...prev, [key]: undefined }));
   }
 
-  // Tap a subject to add it, tap it again to remove it.
   function toggleSubject(subject: string) {
     setForm((prev) => ({
       ...prev,
@@ -742,10 +711,6 @@ function PickerRow<T extends string>({
     </View>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },

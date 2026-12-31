@@ -1,10 +1,3 @@
-// app/(admin)/categories.tsx
-// ManageCategoriesScreen — manage Subjects and Class Levels.
-//
-// Two tabs: Subjects | Class Levels
-// Each tab: add new item, edit in-place, delete with confirm modal.
-// All four states handled: loading, error, empty, success.
-
 import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
@@ -35,11 +28,8 @@ import ScreenContainer from '../../components/admin/ScreenContainer';
 import { Colors, Spacing, Radius, Typography, Shadow } from '../../constants/theme';
 
 export default function ManageCategoriesScreen() {
-  // Active tab
   const [activeTab, setActiveTab] = useState<CategoryType>('subject');
 
-  // ── Per-tab data ─────────────────────────────────────────────
-  // Each tab has its own items/loading/error state so switching is instant
   const [subjects, setSubjects] = useState<Category[]>([]);
   const [classLevels, setClassLevels] = useState<Category[]>([]);
   const [loadingSubjects, setLoadingSubjects] = useState(false);
@@ -47,7 +37,6 @@ export default function ManageCategoriesScreen() {
   const [errorSubjects, setErrorSubjects] = useState<string | null>(null);
   const [errorLevels, setErrorLevels] = useState<string | null>(null);
 
-  // Track which tabs have been fetched so we don't re-fetch on every tab switch
   const fetchedRef = useRef<Set<CategoryType>>(new Set());
   const mountedRef = useRef(true);
   useEffect(() => {
@@ -55,24 +44,19 @@ export default function ManageCategoriesScreen() {
     return () => { mountedRef.current = false; };
   }, []);
 
-  // ── Add new item ─────────────────────────────────────────────
   const [addText, setAddText] = useState('');
   const [addError, setAddError] = useState('');
   const [adding, setAdding] = useState(false);
 
-  // ── Edit in-place ────────────────────────────────────────────
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState('');
   const [editError, setEditError] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
 
-  // ── Delete ───────────────────────────────────────────────────
   const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  // ── Convenience getters for the active tab ───────────────────
-  // Using plain variables avoids the useCallback closure issue
   const isSubject = activeTab === 'subject';
   const currentItems = isSubject ? subjects : classLevels;
   const currentLoading = isSubject ? loadingSubjects : loadingLevels;
@@ -88,7 +72,6 @@ export default function ManageCategoriesScreen() {
     if (isSubject) setErrorSubjects(v); else setErrorLevels(v);
   }
 
-  // ── Load active tab (lazy — only on first visit) ─────────────
   async function loadTab(type: CategoryType, force = false) {
     if (fetchedRef.current.has(type) && !force) return;
     const setLoad = type === 'subject' ? setLoadingSubjects : setLoadingLevels;
@@ -111,13 +94,11 @@ export default function ManageCategoriesScreen() {
     }
   }
 
-  // Load on mount and when tab switches
   useEffect(() => {
     void loadTab(activeTab);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab]);
 
-  // Reset add/edit state when switching tabs
   useEffect(() => {
     setAddText('');
     setAddError('');
@@ -127,7 +108,6 @@ export default function ManageCategoriesScreen() {
     setDeleteError(null);
   }, [activeTab]);
 
-  // ── Duplicate check ──────────────────────────────────────────
   function checkDuplicate(name: string, excludeId?: string): string {
     if (!name.trim()) return 'Name cannot be empty.';
     const dup = currentItems.find(
@@ -136,7 +116,6 @@ export default function ManageCategoriesScreen() {
     return dup ? `"${name.trim()}" already exists.` : '';
   }
 
-  // ── Add new category ─────────────────────────────────────────
   async function handleAdd() {
     const err = checkDuplicate(addText);
     if (err) { setAddError(err); return; }
@@ -158,7 +137,6 @@ export default function ManageCategoriesScreen() {
     }
   }
 
-  // ── Save edit ────────────────────────────────────────────────
   async function handleSaveEdit() {
     if (!editingId) return;
     const err = checkDuplicate(editText, editingId);
@@ -181,7 +159,6 @@ export default function ManageCategoriesScreen() {
     }
   }
 
-  // ── Delete ───────────────────────────────────────────────────
   async function handleDelete() {
     if (!deleteTarget) return;
     setDeleting(true);
@@ -202,10 +179,8 @@ export default function ManageCategoriesScreen() {
     }
   }
 
-  // ── Render a single category row ─────────────────────────────
   function renderItem({ item }: { item: Category }) {
     if (editingId === item.id) {
-      // Edit mode — show inline TextInput
       return (
         <View style={styles.row}>
           <View style={styles.editRow}>
@@ -221,7 +196,6 @@ export default function ManageCategoriesScreen() {
               />
               {editError ? <Text style={styles.fieldError}>{editError}</Text> : null}
             </View>
-            {/* Save */}
             <TouchableOpacity
               style={[styles.iconBtn, { backgroundColor: Colors.acceptedSurface }]}
               onPress={handleSaveEdit}
@@ -232,7 +206,6 @@ export default function ManageCategoriesScreen() {
                 ? <ActivityIndicator size="small" color={Colors.accepted} />
                 : <Ionicons name="checkmark" size={18} color={Colors.accepted} />}
             </TouchableOpacity>
-            {/* Cancel */}
             <TouchableOpacity
               style={[styles.iconBtn, { backgroundColor: Colors.border }]}
               onPress={() => { setEditingId(null); setEditError(''); }}
@@ -245,13 +218,11 @@ export default function ManageCategoriesScreen() {
       );
     }
 
-    // Normal display row
     return (
       <View style={styles.row}>
         <View style={styles.displayRow}>
           <Ionicons name="ellipse" size={8} color={Colors.primary} style={styles.dot} />
           <Text style={styles.rowText}>{item.name}</Text>
-          {/* Edit */}
           <TouchableOpacity
             style={[styles.iconBtn, { backgroundColor: Colors.primarySurface }]}
             onPress={() => { setEditingId(item.id); setEditText(item.name); setEditError(''); }}
@@ -259,7 +230,6 @@ export default function ManageCategoriesScreen() {
           >
             <Ionicons name="pencil-outline" size={16} color={Colors.primary} />
           </TouchableOpacity>
-          {/* Delete */}
           <TouchableOpacity
             style={[styles.iconBtn, { backgroundColor: Colors.errorSurface }]}
             onPress={() => { setDeleteError(null); setDeleteTarget(item); }}
@@ -272,11 +242,9 @@ export default function ManageCategoriesScreen() {
     );
   }
 
-  // ── Render ───────────────────────────────────────────────────
   return (
     <ScreenContainer padHorizontal={false}>
 
-      {/* ── Tab switcher ── */}
       <View style={styles.tabRow}>
         {(['subject', 'class_level'] as CategoryType[]).map((tab) => (
           <TouchableOpacity
@@ -293,7 +261,6 @@ export default function ManageCategoriesScreen() {
         ))}
       </View>
 
-      {/* ── Add new item input ── */}
       <View style={styles.addArea}>
         <View style={styles.addInputWrap}>
           <TextInput
@@ -319,14 +286,12 @@ export default function ManageCategoriesScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Delete error */}
       {deleteError ? (
         <View style={[styles.errorBanner, styles.errorBannerHorizontal]}>
           <Text style={styles.errorBannerText}>⚠ {deleteError}</Text>
         </View>
       ) : null}
 
-      {/* ── List ── */}
       {currentLoading ? (
         <LoadingView message="Loading categories…" />
       ) : currentError ? (
@@ -360,7 +325,6 @@ export default function ManageCategoriesScreen() {
         />
       )}
 
-      {/* Delete confirm modal */}
       <ConfirmModal
         visible={!!deleteTarget}
         title="Delete Category"
@@ -376,7 +340,6 @@ export default function ManageCategoriesScreen() {
 }
 
 const styles = StyleSheet.create({
-  // ── Tabs
   tabRow: {
     flexDirection: 'row',
     backgroundColor: Colors.border,
@@ -399,7 +362,6 @@ const styles = StyleSheet.create({
   },
   tabTextActive: { color: Colors.primary },
 
-  // ── Add area
   addArea: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -431,7 +393,6 @@ const styles = StyleSheet.create({
   },
   addBtnDisabled: { opacity: 0.6 },
 
-  // ── Error banner
   errorBanner: {
     backgroundColor: Colors.errorSurface,
     borderRadius: Radius.md,
@@ -446,7 +407,6 @@ const styles = StyleSheet.create({
   errorBannerText: { fontSize: Typography.sm, color: Colors.error },
   fieldError: { fontSize: Typography.xs, color: Colors.error },
 
-  // ── List
   listContent: {
     paddingHorizontal: Spacing.base,
     paddingTop: Spacing.sm,
@@ -455,7 +415,6 @@ const styles = StyleSheet.create({
   listEmpty: { flex: 1 },
   separator: { height: Spacing.xs },
 
-  // ── Category row
   row: {
     backgroundColor: Colors.surface,
     borderRadius: Radius.lg,
@@ -477,7 +436,6 @@ const styles = StyleSheet.create({
     fontWeight: Typography.medium,
   },
 
-  // ── Edit row
   editRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -496,7 +454,6 @@ const styles = StyleSheet.create({
   },
   editInputError: { borderColor: Colors.error },
 
-  // ── Icon buttons (edit / delete / save / cancel)
   iconBtn: {
     width: 32,
     height: 32,

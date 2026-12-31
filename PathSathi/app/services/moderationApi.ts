@@ -1,8 +1,3 @@
-// services/moderationApi.ts
-// Real API calls for the Moderator module.
-// Every function uses apiClient and ApiError from services/api.ts.
-// No mock data and no mock fallback.
-
 import type {
   DashboardStats,
   DocumentDecisionResponse,
@@ -21,7 +16,6 @@ import type {
 } from '../types/moderation';
 import { ApiError, apiClient, IS_REAL_API } from './api';
 
-// Stops requests from going to an empty base URL and explains why clearly.
 function requireApiUrl(): void {
   if (!IS_REAL_API) {
     throw new ApiError(
@@ -32,22 +26,18 @@ function requireApiUrl(): void {
   }
 }
 
-// GET /api/moderation/dashboard
 export async function getDashboardStats(): Promise<DashboardStats> {
   requireApiUrl();
   const { data } = await apiClient.get<DashboardStats>('/api/moderation/dashboard');
   return data;
 }
 
-// GET /api/moderation/tutors/pending
 export async function getPendingTutors(): Promise<PendingTutor[]> {
   requireApiUrl();
   const { data } = await apiClient.get<PendingTutor[]>('/api/moderation/tutors/pending');
   return data;
 }
 
-// PATCH /api/moderation/tutors/:id/verification
-// :id is the tutor's user id. Only pending tutors can be decided (409 otherwise).
 export async function decideTutorVerification(
   userId: string,
   decision: 'approved' | 'rejected',
@@ -65,7 +55,6 @@ export async function decideTutorVerification(
   return data;
 }
 
-// GET /api/moderation/reports?status=&targetType=
 export async function getReports(filters?: ReportFilters): Promise<ModerationReport[]> {
   requireApiUrl();
   const params: Record<string, string> = {};
@@ -75,8 +64,6 @@ export async function getReports(filters?: ReportFilters): Promise<ModerationRep
   return data;
 }
 
-// PATCH /api/moderation/reports/:id
-// action: 'dismiss' | 'remove' | 'warn' | 'escalate'
 export async function decideReport(
   reportId: string,
   action: ReportAction,
@@ -94,7 +81,6 @@ export async function decideReport(
   return data;
 }
 
-// GET /api/moderation/history?page=&limit=
 export async function getModerationHistory(
   page = 1,
   limit = 15,
@@ -106,16 +92,12 @@ export async function getModerationHistory(
   return data;
 }
 
-// ── Warning (strike) system ───────────────────────────────────────
-
-// GET /api/moderation/users/:id/warnings
 export async function getUserWarnings(userId: string): Promise<UserWarnings> {
   requireApiUrl();
   const { data } = await apiClient.get<UserWarnings>(`/api/moderation/users/${userId}/warnings`);
   return data;
 }
 
-// POST /api/moderation/warnings — the 3rd active warning also escalates the user.
 export async function issueWarning(
   userId: string,
   reason: string,
@@ -130,7 +112,6 @@ export async function issueWarning(
   return data;
 }
 
-// PATCH /api/moderation/warnings/:id/revoke — 409 if already revoked.
 export async function revokeWarning(
   warningId: string,
 ): Promise<{ warning: Warning; activeWarnings: number }> {
@@ -141,9 +122,6 @@ export async function revokeWarning(
   return data;
 }
 
-// ── Document review ───────────────────────────────────────────────
-
-// GET /api/moderation/documents?status=pending&docType= — oldest first.
 export async function getPendingDocuments(
   docType: ReviewDocType | null,
 ): Promise<ReviewDocument[]> {
@@ -154,7 +132,6 @@ export async function getPendingDocuments(
   return data;
 }
 
-// PATCH /api/moderation/documents/:id — a comment is required to reject.
 export async function decideDocument(
   documentId: string,
   decision: 'approved' | 'rejected',

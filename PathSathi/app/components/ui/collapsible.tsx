@@ -1,4 +1,3 @@
-// components/ui/collapsible.tsx — stub (not used by PathSathi student module)
 import { PropsWithChildren, useState } from 'react';
 import { StyleSheet, TouchableOpacity, View, Text } from 'react-native';
 

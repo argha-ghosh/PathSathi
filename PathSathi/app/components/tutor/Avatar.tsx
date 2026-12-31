@@ -1,6 +1,3 @@
-// components/tutor/Avatar.tsx
-// Displays a circular avatar with a photo or initials fallback.
-
 import React from 'react';
 import { View, Text, Image, StyleSheet } from 'react-native';
 import { Colors, Typography } from '../../constants/theme';

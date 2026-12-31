@@ -1,7 +1,3 @@
-// app/(admin)/users/_layout.tsx
-// Stack navigator for the Users tab: list → detail.
-// The back arrow takes the admin from UserDetail back to ManageUsers.
-
 import React from 'react';
 import { Stack } from 'expo-router';
 import { Colors, Typography } from '../../../constants/theme';

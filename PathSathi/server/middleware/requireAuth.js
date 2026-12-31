@@ -1,8 +1,3 @@
-// middleware/requireAuth.js
-// Verifies the JWT in the Authorization header and attaches req.user.
-// Also re-checks the user's current status in the DB so a banned/suspended
-// user is blocked even if they still hold a valid token.
-
 'use strict';
 
 const jwt  = require('jsonwebtoken');
@@ -24,7 +19,8 @@ async function requireAuth(req, res, next) {
     return next(createError(401, 'INVALID_TOKEN', 'Token is invalid or has expired.'));
   }
 
-  // Re-read the user from the DB so we always have the current status
+  // Re-read the user from the DB, so a banned or suspended user is blocked even
+    // with a token that is still valid.
   try {
     const { rows } = await pool.query(
       'SELECT id, name, email, role, status FROM users WHERE id = $1',
@@ -44,7 +40,7 @@ async function requireAuth(req, res, next) {
       return next(createError(403, 'ACCOUNT_BANNED', 'Your account has been banned.'));
     }
 
-    req.user = user; // { id, name, email, role, status }
+    req.user = user;
     return next();
   } catch (err) {
     return next(err);

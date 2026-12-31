@@ -1,8 +1,3 @@
-// components/AnnouncementBanner.tsx
-// Displays active announcements for the current user's role.
-// Shown only on the student Find Tutors screen and the tutor Tuition Board,
-// inside their SafeAreaView, so it never covers the phone's status bar.
-
 import React, { useState, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

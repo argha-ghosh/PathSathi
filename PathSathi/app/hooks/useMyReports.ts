@@ -1,7 +1,3 @@
-// hooks/useMyReports.ts
-// State for the My Reports screen: load list + submit a new report.
-// All data lives on the server; there is no local store.
-
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { getMyReports, submitReport } from '../services/studentApi';
@@ -56,7 +52,6 @@ function reducer(state: State, action: Action): State {
       return {
         ...state,
         submitting: false,
-        // Newest first
         reports: [action.report, ...state.reports],
       };
     case 'SUBMIT_ERROR':

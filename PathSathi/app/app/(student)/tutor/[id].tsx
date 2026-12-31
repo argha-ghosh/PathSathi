@@ -1,13 +1,3 @@
-// app/(student)/tutor/[id].tsx
-// Tutor detail — GET /api/tutors/:id.
-// Reviews: GET /api/tutors/:id/reviews + GET /api/tutors/:id/can-review.
-// The review form shows only when the student has an accepted application
-// from this tutor (can-review returns { allowed: true }).
-// After a successful submit the new review and updated average appear
-// immediately without reloading the tutor.
-// No booking modal, no photo, no teaching method: none of those exist
-// in the database.
-
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -99,7 +89,6 @@ function TutorDetailLoaded({
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      {/* Top bar */}
       <View style={styles.topBar}>
         <Pressable onPress={() => router.back()} style={styles.backBtn}
           accessibilityLabel="Go back" accessibilityRole="button">
@@ -145,11 +134,11 @@ function TutorDetailLoaded({
       />
 
       <KeyboardAvoidingView
+        style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         keyboardVerticalOffset={60}
       >
         <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          {/* Profile card */}
           <View style={styles.profileCard}>
             <View style={styles.avatarLg}>
               <Text style={styles.avatarText}>{getInitials(tutor.name)}</Text>
@@ -194,21 +183,18 @@ function TutorDetailLoaded({
             </View>
           </View>
 
-          {/* Bio */}
           {tutor.bio ? (
             <Section title="About">
               <Text style={styles.bioText}>{tutor.bio}</Text>
             </Section>
           ) : null}
 
-          {/* Experience */}
           {tutor.experience ? (
             <Section title="Experience">
               <Text style={styles.bioText}>{tutor.experience}</Text>
             </Section>
           ) : null}
 
-          {/* Teaching details */}
           <Section title="Teaching Details">
             <InfoRow icon="book-outline" label="Subjects" value={tutor.subjects.join(', ')} />
             <InfoRow icon="school-outline" label="Class Levels" value={tutor.classLevels.join(', ')} />
@@ -218,7 +204,6 @@ function TutorDetailLoaded({
             ) : null}
           </Section>
 
-          {/* Reviews list */}
           <Section title={`Reviews (${reviews.reviewCount})`}>
             {reviews.status === 'loading' ? (
               <ActivityIndicator size="small" color={Colors.primary} />
@@ -246,7 +231,6 @@ function TutorDetailLoaded({
             )}
           </Section>
 
-          {/* Review form — shown only when allowed */}
           {reviews.status === 'success' && reviews.canReview && !reviews.submitted ? (
             <ReviewForm
               submitting={reviews.submitting}
@@ -265,10 +249,6 @@ function TutorDetailLoaded({
     </SafeAreaView>
   );
 }
-
-// ---------------------------------------------------------------------------
-// ReviewForm
-// ---------------------------------------------------------------------------
 
 function ReviewForm({
   submitting, submitError, onSubmit, onClearError,
@@ -294,7 +274,6 @@ function ReviewForm({
 
   return (
     <Section title="Write a Review">
-      {/* Star selector */}
       <View style={formStyles.starRow} accessibilityLabel="Select a star rating">
         {[1, 2, 3, 4, 5].map((s) => (
           <Pressable
@@ -341,10 +320,6 @@ function ReviewForm({
     </Section>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Small helpers
-// ---------------------------------------------------------------------------
 
 function StarRow({ rating, size }: { rating: number; size: number }) {
   return (
@@ -397,10 +372,6 @@ function InfoRow({
     </View>
   );
 }
-
-// ---------------------------------------------------------------------------
-// Styles
-// ---------------------------------------------------------------------------
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: Colors.background },

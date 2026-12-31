@@ -1,6 +1,3 @@
-// components/Logo.tsx
-// PathSathi logo mark (rendered from assets/logo.svg) with an optional wordmark.
-
 import { Image, StyleSheet, Text, View, type ViewStyle } from 'react-native';
 
 import { Colors, Typography } from '../constants/theme';

@@ -1,13 +1,3 @@
-// components/tutor/AcceptedBanner.tsx
-// Green banner at the top of the tutor screens:
-//   "Good news! Rahim Uddin accepted your application for 'Class 10 Math'."
-//
-// - Shows the newest notification; if there are more, adds "+N more".
-// - "View" and the close (X) button both call onDismiss, which marks the
-//   shown notifications as seen. "View" also opens the Applications tab.
-// - It floats over the screen (position absolute) and moves below the
-//   status bar / notch using the safe-area inset.
-
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';

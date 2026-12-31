@@ -1,24 +1,12 @@
-// hooks/useAcceptNotifications.ts
-// "Your application was accepted" notifications for the tutor.
-//
-// - Used once, in app/(tutor)/_layout.tsx, so the banner and the tab badge
-//   share the same list.
-// - Checks the server when the tutor area opens, every 30 seconds while the
-//   app is open, and again when the app comes back from the background.
-// - markAllSeen() sends ONLY the ids we are showing, then clears the list.
-//   An acceptance that arrives later is therefore never hidden by mistake.
-// - Errors are ignored quietly: a missed check is simply retried on the next
-//   tick, and the tutor can still see the status on the Applications tab.
-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { getAcceptNotifications, markNotificationsSeen } from '../services/tutorApi';
 import type { AcceptNotification } from '../types/tutor';
 
-const CHECK_EVERY_MS = 30_000; // 30 seconds
+const CHECK_EVERY_MS = 30_000;
 
 interface UseAcceptNotificationsReturn {
-  items: AcceptNotification[];   // newest first
+  items: AcceptNotification[];
   refresh: () => Promise<void>;
   markAllSeen: () => Promise<void>;
 }
@@ -70,7 +58,7 @@ export function useAcceptNotifications(): UseAcceptNotificationsReturn {
     const ids = items.map((n) => n.applicationId);
     if (ids.length === 0) return;
 
-    setItems([]); // hide at once; the server call follows
+    setItems([]);
     try {
       await markNotificationsSeen(ids);
     } catch {

@@ -1,6 +1,3 @@
-// components/admin/StatusBadge.tsx
-// Coloured pill badge for user/account status values.
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Colors, Spacing, Radius, Typography } from '../../constants/theme';
@@ -19,11 +16,9 @@ export type BadgeStatus =
 
 interface StatusBadgeProps {
   status: BadgeStatus;
-  // Optional override label (defaults to capitalised status)
   label?: string;
 }
 
-// Map each status to a background + text colour pair
 const BADGE_STYLES: Record<BadgeStatus, { bg: string; text: string }> = {
   active:    { bg: Colors.acceptedSurface,  text: Colors.accepted },
   verified:  { bg: Colors.verifiedSurface,  text: Colors.verified },

@@ -1,5 +1,3 @@
-// scripts/seed.js
-// Re-runnable seed — safe to run multiple times.
 // Uses INSERT ... ON CONFLICT DO NOTHING with stable UUIDs so rows are
 // never duplicated.  Wipes nothing.
 
@@ -10,10 +8,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 const bcrypt = require('bcryptjs');
 const pool   = require('../lib/db');
 
-// ── Stable seed IDs ───────────────────────────────────────────────
-// Keeping these fixed means re-running never inserts duplicates.
 const IDS = {
-  // users
   adminUser:     'a0000000-0000-0000-0000-000000000001',
   mod1:          'a0000000-0000-0000-0000-000000000002',
   student1:      'a0000000-0000-0000-0000-000000000003',
@@ -25,13 +20,11 @@ const IDS = {
   tutor4:        'a0000000-0000-0000-0000-000000000009', // approved, accepted but not reviewed
   warnedUser:    'a0000000-0000-0000-0000-000000000010', // student with warnings
 
-  // tutor_profiles
   tprofile1:     'b0000000-0000-0000-0000-000000000001',
   tprofile2:     'b0000000-0000-0000-0000-000000000002',
   tprofile3:     'b0000000-0000-0000-0000-000000000003',
   tprofile4:     'b0000000-0000-0000-0000-000000000004',
 
-  // categories
   catMath:       'c0000000-0000-0000-0000-000000000001',
   catPhysics:    'c0000000-0000-0000-0000-000000000002',
   catEnglish:    'c0000000-0000-0000-0000-000000000003',
@@ -43,45 +36,36 @@ const IDS = {
   catO:          'c0000000-0000-0000-0001-000000000004',
   catA:          'c0000000-0000-0000-0001-000000000005',
 
-  // tuition_posts
   post1:         'd0000000-0000-0000-0000-000000000001', // open
   post2:         'd0000000-0000-0000-0000-000000000002', // open
   post3:         'd0000000-0000-0000-0000-000000000003', // closed
 
-  // applications
   app1:          'e0000000-0000-0000-0000-000000000001', // pending
   app2:          'e0000000-0000-0000-0000-000000000002', // accepted
   app3:          'e0000000-0000-0000-0000-000000000003', // rejected
   app4:          'e0000000-0000-0000-0000-000000000004', // accepted, not yet reviewed
 
-  // reviews
   rev1:          'f0000000-0000-0000-0000-000000000001',
 
-  // saved_tutors
   saved1:        'f1000000-0000-0000-0000-000000000001',
   saved2:        'f1000000-0000-0000-0000-000000000002',
 
-  // reports
   reportOnPost:  'f2000000-0000-0000-0000-000000000001', // open
   reportOnUser:  'f2000000-0000-0000-0000-000000000002', // actioned
   reportDismiss: 'f2000000-0000-0000-0000-000000000003', // dismissed
   reportEscalat: 'f2000000-0000-0000-0000-000000000004', // escalated
 
-  // warnings
   warn1:         'f3000000-0000-0000-0000-000000000001', // active low
   warn2:         'f3000000-0000-0000-0000-000000000002', // active high
   warn3:         'f3000000-0000-0000-0000-000000000003', // revoked
 
-  // tutor_documents
   doc1:          'f4000000-0000-0000-0000-000000000001', // approved
   doc2:          'f4000000-0000-0000-0000-000000000002', // pending
   doc3:          'f4000000-0000-0000-0000-000000000003', // rejected
 
-  // escalations
   esc1:          'f5000000-0000-0000-0000-000000000001', // open, auto
   esc2:          'f5000000-0000-0000-0000-000000000002', // resolved, moderator
 
-  // announcements
   ann1:          'f6000000-0000-0000-0000-000000000001', // active, all
   ann2:          'f6000000-0000-0000-0000-000000000002', // active, student
   ann3:          'f6000000-0000-0000-0000-000000000003', // active, tutor
@@ -93,7 +77,6 @@ async function seed() {
   const client = await pool.connect();
 
   try {
-    // ── 1. Users ───────────────────────────────────────────────────
     console.log('Seeding users...');
     await client.query(`
       INSERT INTO users (id, name, email, password_hash, phone, role, status) VALUES
@@ -121,7 +104,6 @@ async function seed() {
       IDS.warnedUser, hash('password123'),
     ]);
 
-    // ── 2. Tutor profiles ─────────────────────────────────────────
     console.log('Seeding tutor_profiles...');
     await client.query(`
       INSERT INTO tutor_profiles
@@ -159,7 +141,6 @@ async function seed() {
       IDS.tprofile4, IDS.tutor4,
     ]);
 
-    // ── 3. Categories ─────────────────────────────────────────────
     console.log('Seeding categories...');
     await client.query(`
       INSERT INTO categories (id, type, name) VALUES
@@ -179,7 +160,6 @@ async function seed() {
       IDS.catClass9, IDS.catClass10, IDS.catHSC, IDS.catO, IDS.catA,
     ]);
 
-    // ── 4. Tuition posts ──────────────────────────────────────────
     console.log('Seeding tuition_posts...');
     await client.query(`
       INSERT INTO tuition_posts
@@ -203,7 +183,6 @@ async function seed() {
       IDS.post3, IDS.student1,
     ]);
 
-    // ── 5. Applications ───────────────────────────────────────────
     console.log('Seeding applications...');
     await client.query(`
       INSERT INTO applications (id, post_id, tutor_id, message, status) VALUES
@@ -230,7 +209,6 @@ async function seed() {
       IDS.app4, IDS.post1, IDS.tutor4,
     ]);
 
-    // ── 6. Reviews ────────────────────────────────────────────────
     console.log('Seeding reviews...');
     // tutor4 (nila) was accepted but NOT reviewed — intentional gap for testing
     await client.query(`
@@ -240,7 +218,6 @@ async function seed() {
       ON CONFLICT (id) DO NOTHING;
     `, [IDS.rev1, IDS.tutor1, IDS.student2]);
 
-    // ── 7. Saved tutors ───────────────────────────────────────────
     console.log('Seeding saved_tutors...');
     await client.query(`
       INSERT INTO saved_tutors (id, student_id, tutor_id) VALUES
@@ -252,7 +229,6 @@ async function seed() {
       IDS.saved2, IDS.student2, IDS.tutor4,
     ]);
 
-    // ── 8. Reports ────────────────────────────────────────────────
     console.log('Seeding reports...');
     await client.query(`
       INSERT INTO reports (id, reporter_id, target_type, target_id, reason, details, status) VALUES
@@ -275,9 +251,7 @@ async function seed() {
       IDS.reportEscalat, IDS.warnedUser, IDS.post1,
     ]);
 
-    // ── 9. Warnings ───────────────────────────────────────────────
     console.log('Seeding warnings...');
-    // warnedUser gets 2 active + 1 revoked
     await client.query(`
       INSERT INTO warnings (id, user_id, moderator_id, reason, severity, status) VALUES
         ($1, $2, $3, 'Posting misleading tuition requirements.', 'low',    'active'),
@@ -290,7 +264,6 @@ async function seed() {
       IDS.warn3, IDS.warnedUser, IDS.mod1,
     ]);
 
-    // ── 10. Tutor documents ───────────────────────────────────────
     console.log('Seeding tutor_documents...');
     // Using fake sample file paths — real files do not need to exist for the seed
     await client.query(`
@@ -312,7 +285,6 @@ async function seed() {
       IDS.doc3, IDS.tutor3, IDS.mod1,
     ]);
 
-    // ── 11. Tutor preferences ─────────────────────────────────────
     console.log('Seeding tutor_preferences...');
     await client.query(`
       INSERT INTO tutor_preferences (tutor_id, subjects, class_levels, areas, min_salary) VALUES
@@ -323,7 +295,6 @@ async function seed() {
       ON CONFLICT (tutor_id) DO NOTHING;
     `, [IDS.tutor1, IDS.tutor4]);
 
-    // ── 12. Moderation actions ────────────────────────────────────
     console.log('Seeding moderation_actions...');
     await client.query(`
       INSERT INTO moderation_actions
@@ -336,7 +307,6 @@ async function seed() {
       ON CONFLICT DO NOTHING;
     `, [IDS.mod1, IDS.warnedUser, IDS.reportDismiss]);
 
-    // ── 13. Escalations ───────────────────────────────────────────
     console.log('Seeding escalations...');
     await client.query(`
       INSERT INTO escalations
@@ -355,7 +325,6 @@ async function seed() {
       IDS.esc2, IDS.student3,   IDS.reportDismiss, IDS.adminUser,
     ]);
 
-    // ── 14. Announcements ─────────────────────────────────────────
     console.log('Seeding announcements...');
     await client.query(`
       INSERT INTO announcements (id, admin_id, title, body, audience, expires_at) VALUES

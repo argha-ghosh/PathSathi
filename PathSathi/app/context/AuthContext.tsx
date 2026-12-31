@@ -11,10 +11,8 @@ import React, {
 import type { AuthUser } from '../services/authApi';
 import type { TutorProfile } from '../types/tutor';
 
-// Real API
-import { ApiError, apiClient, clearAuthToken, IS_REAL_API, setAuthToken } from '../services/api';
+import { ApiError, apiClient, clearAuthToken, IS_REAL_API, setAuthToken, wakeServer } from '../services/api';
 
-// Mock fallbacks (used only when IS_REAL_API === false)
 import { setCurrentUserId } from '../mocks/authStore';
 import {
     login as mockLogin,
@@ -24,11 +22,8 @@ import {
 } from '../services/authApi';
 import { getMyProfile, updateMyProfile } from '../services/tutorApi';
 
-// ── Storage keys ──────────────────────────────────────────────────
 const SESSION_KEY = '@pathsathi_user';
 const TOKEN_KEY   = '@pathsathi_token';
-
-// ── Types ─────────────────────────────────────────────────────────
 
 interface AuthContextValue {
   user: AuthUser | null;
@@ -40,7 +35,6 @@ interface AuthContextValue {
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 
-  // Tutor profile (only populated when role === 'tutor')
   profile: TutorProfile | null;
   profileLoading: boolean;
   profileError: string | null;
@@ -49,8 +43,6 @@ interface AuthContextValue {
   saving: boolean;
   saveError: string | null;
 }
-
-// ── Auth state reducer ────────────────────────────────────────────
 
 type AuthState = {
   user: AuthUser | null;
@@ -73,8 +65,6 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
   }
 }
 
-// ── Context ───────────────────────────────────────────────────────
-
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function useAuth(): AuthContextValue {
@@ -82,8 +72,6 @@ export function useAuth(): AuthContextValue {
   if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
   return ctx;
 }
-
-// ── Provider ──────────────────────────────────────────────────────
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [{ user, authLoading }, dispatch] = useReducer(authReducer, {
@@ -103,8 +91,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => { mountedRef.current = false; };
   }, []);
 
-  // ── Restore session on mount ──────────────────────────────────
   useEffect(() => {
+    wakeServer();
     async function restoreSession() {
       try {
         const [storedUser, storedToken] = await Promise.all([
@@ -116,12 +104,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           const restored: AuthUser = JSON.parse(storedUser);
 
           if (IS_REAL_API && storedToken) {
-            // Re-attach the JWT so API calls work immediately
             setAuthToken(storedToken);
 
-            // Verify the token is still valid by calling /me
             try {
-              const { data } = await apiClient.get('/api/auth/me');
+              // Short wait: if the server is still waking up, open the app anyway.
+              const { data } = await apiClient.get('/api/auth/me', { timeout: 15_000 });
               const freshUser: AuthUser = {
                 id:    data.id,
                 email: data.email,
@@ -140,7 +127,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 if (mountedRef.current) dispatch({ type: 'RESTORE', user: restored });
                 return;
               }
-              // Token expired or user banned — force log-out
               clearAuthToken();
               await AsyncStorage.multiRemove([SESSION_KEY, TOKEN_KEY]);
               if (mountedRef.current) dispatch({ type: 'RESTORE', user: null });
@@ -148,7 +134,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             }
           }
 
-          // Mock mode — restore from storage directly
           setCurrentUserId(restored.id);
           if (mountedRef.current) dispatch({ type: 'RESTORE', user: restored });
         } else {
@@ -162,7 +147,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     void restoreSession();
   }, []);
 
-  // ── Persist user on change ────────────────────────────────────
   useEffect(() => {
     if (authLoading) return; // not restored yet: do not erase the saved user
     if (user) {
@@ -172,7 +156,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [user, authLoading]);
 
-  // ── Load tutor profile ────────────────────────────────────────
   const fetchProfile = useCallback(async () => {
     setProfileLoading(true);
     setProfileError(null);
@@ -196,8 +179,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setProfileError(null);
     }
   }, [user, fetchProfile]);
-
-  // ── Auth actions ──────────────────────────────────────────────
 
   const login = useCallback(async (
     email: string,
@@ -286,7 +267,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  // ── Refresh user from server ──────────────────────────────────
   const refreshUser = useCallback(async () => {
     if (!IS_REAL_API) return;
     try {
@@ -303,8 +283,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch { /* silent — user will see stale name until next login */ }
   }, []);
 
-  // ── Tutor profile actions ─────────────────────────────────────
-
   const saveProfile = useCallback(async (
     data: Omit<TutorProfile, 'id' | 'verification'>,
   ): Promise<boolean> => {
@@ -314,7 +292,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const updated = await updateMyProfile(data);
       if (mountedRef.current) {
         setProfile(updated);
-        // Keep the stored user name in sync if the tutor renamed themselves
         if (user) {
           dispatch({ type: 'SET_USER', user: { ...user, name: updated.name } });
         }

@@ -1,6 +1,3 @@
-// components/admin/SearchBar.tsx
-// Search input with a magnifier icon and a clear (×) button.
-
 import React from 'react';
 import {
   View,
@@ -38,7 +35,6 @@ export default function SearchBar({
         accessibilityLabel="Search"
       />
 
-      {/* Clear button — only visible when there is text */}
       {value.length > 0 && (
         <TouchableOpacity
           onPress={() => onChangeText('')}

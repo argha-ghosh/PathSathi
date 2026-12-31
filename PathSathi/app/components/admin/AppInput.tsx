@@ -1,6 +1,3 @@
-// components/admin/AppInput.tsx
-// Labeled TextInput with error, hint, and optional secureTextEntry.
-
 import React, { useState } from 'react';
 import {
   View,
@@ -66,7 +63,6 @@ export default function AppInput({
           accessibilityLabel={label}
         />
 
-        {/* Show/hide toggle for password fields */}
         {secureTextEntry && (
           <TouchableOpacity
             onPress={() => setShowPassword((v) => !v)}
@@ -82,7 +78,6 @@ export default function AppInput({
         )}
       </View>
 
-      {/* Error message (shown instead of hint when both are set) */}
       {error ? (
         <Text style={styles.errorText}>{error}</Text>
       ) : hint ? (

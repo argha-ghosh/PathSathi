@@ -1,7 +1,3 @@
-// components/admin/LoadingView.tsx
-// Full-area centered spinner with an optional message.
-// Used as the loading state for every admin screen.
-
 import React from 'react';
 import { View, ActivityIndicator, Text, StyleSheet } from 'react-native';
 import { Colors, Spacing, Typography } from '../../constants/theme';

@@ -1,7 +1,3 @@
-// hooks/useCategories.ts
-// Loads subjects and class levels from GET /api/categories.
-// Shared by the Tuition Board FilterSheet and the Edit Profile screen.
-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getCategories } from '../services/tutorApi';
 

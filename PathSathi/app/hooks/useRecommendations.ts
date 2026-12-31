@@ -1,14 +1,6 @@
-// hooks/useRecommendations.ts
-// State for the Recommended list on the Tuition Board, managed with useReducer.
-//
-// - load()     — page 1. Runs on first open, on every focus (e.g. after
-//                saving preferences or applying), and on pull-to-refresh.
-// - loadMore() — appends the next page.
-//
-// Ignoring old responses:
-//   Every page-1 load gets a new "generation" number. A response (page 1 or
-//   load-more) is used only if its generation is still the current one, so a
-//   slow old response can never overwrite newer data.
+// Every page-1 load gets a new "generation" number. A response is used only if
+// its generation is still the current one, so a slow old response can never
+// overwrite newer data.
 
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef } from 'react';
@@ -24,8 +16,8 @@ interface State {
   maxScore: number;
   hasPreferences: boolean;
   error: string | null;
-  page: number;               // last page loaded
-  refreshing: boolean;        // pull-to-refresh / focus refresh
+  page: number;
+  refreshing: boolean;
   loadingMore: boolean;
   loadMoreError: string | null;
 }
@@ -56,7 +48,6 @@ function reducer(state: State, action: Action): State {
     case 'LOAD_START':
       return {
         ...state,
-        // silent: keep showing the current list while it refreshes
         status: action.silent ? state.status : 'loading',
         refreshing: action.silent,
         error: null,
@@ -124,7 +115,7 @@ export function useRecommendations() {
     dispatch({ type: 'LOAD_START', silent: loadedOnceRef.current });
     try {
       const data = await getRecommendations(1, PAGE_SIZE);
-      if (!mountedRef.current || gen !== generationRef.current) return; // old response
+      if (!mountedRef.current || gen !== generationRef.current) return;
       loadedOnceRef.current = true;
       dispatch({ type: 'LOAD_SUCCESS', data });
     } catch (err) {
@@ -136,12 +127,12 @@ export function useRecommendations() {
   const loadMore = useCallback(async () => {
     const s = stateRef.current;
     if (s.loadingMore || s.status !== 'success' || s.items.length >= s.total) return;
-    const gen = generationRef.current;    // belongs to the current page-1 load
+    const gen = generationRef.current;
     const nextPage = s.page + 1;
     dispatch({ type: 'MORE_START' });
     try {
       const data = await getRecommendations(nextPage, PAGE_SIZE);
-      if (!mountedRef.current || gen !== generationRef.current) return; // old response
+      if (!mountedRef.current || gen !== generationRef.current) return;
       dispatch({ type: 'MORE_SUCCESS', data, page: nextPage });
     } catch (err) {
       if (!mountedRef.current || gen !== generationRef.current) return;
@@ -149,7 +140,6 @@ export function useRecommendations() {
     }
   }, []);
 
-  // First open, and every time the Board screen comes back into focus.
   useFocusEffect(
     useCallback(() => {
       void load();

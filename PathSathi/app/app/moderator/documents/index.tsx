@@ -1,7 +1,3 @@
-// app/moderator/documents/index.tsx
-// Document review queue: files uploaded by tutors that are still pending,
-// oldest first, with a filter by document type.
-
 import {
   DOC_TYPE_NAMES,
   EmptyState,

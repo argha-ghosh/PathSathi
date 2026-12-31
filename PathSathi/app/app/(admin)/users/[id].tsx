@@ -1,9 +1,3 @@
-// app/(admin)/users/[id].tsx
-// UserDetailScreen — shows full user info and status-change actions.
-//
-// States: loading → ErrorView → user detail with action buttons
-// Each action opens a ConfirmModal before the API call.
-
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
@@ -26,7 +20,6 @@ import ErrorView from '../../../components/admin/ErrorView';
 import ScreenContainer from '../../../components/admin/ScreenContainer';
 import { Colors, Spacing, Radius, Typography, Shadow } from '../../../constants/theme';
 
-// Describes a pending status-change action
 interface PendingAction {
   newStatus: UserStatus;
   title: string;
@@ -35,7 +28,6 @@ interface PendingAction {
   confirmVariant: 'primary' | 'danger';
 }
 
-// Format an ISO date string to a readable date (e.g. "12 Jan 2026")
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', {
     day: 'numeric',
@@ -45,14 +37,12 @@ function formatDate(iso: string): string {
 }
 
 export default function UserDetailScreen() {
-  // Expo Router provides the [id] param from the URL
   const { id } = useLocalSearchParams<{ id: string }>();
 
   const [user, setUser] = useState<AdminUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
 
-  // Action state
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [actionLoading, setActionLoading] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -74,7 +64,6 @@ export default function UserDetailScreen() {
     void fetchUser();
   }, [fetchUser]);
 
-  // Called when the admin confirms the action in the modal
   async function handleConfirmAction() {
     if (!pendingAction || !user) return;
 
@@ -84,7 +73,6 @@ export default function UserDetailScreen() {
 
     try {
       const updated = await updateUserStatus(user.id, pendingAction.newStatus);
-      // Update local state immediately (optimistic UI)
       setUser(updated);
       setActionSuccess(`User status updated to "${pendingAction.newStatus}".`);
     } catch (err) {
@@ -99,7 +87,6 @@ export default function UserDetailScreen() {
     }
   }
 
-  // Show the confirm modal for a given action
   function requestAction(action: PendingAction) {
     setActionError(null);
     setActionSuccess(null);
@@ -123,7 +110,6 @@ export default function UserDetailScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.scroll}
       >
-        {/* ── Profile card ── */}
         <View style={styles.profileCard}>
           <Avatar name={user.name} size={64} />
           <View style={styles.profileInfo}>
@@ -135,7 +121,6 @@ export default function UserDetailScreen() {
           </View>
         </View>
 
-        {/* ── Detail rows ── */}
         <View style={styles.detailCard}>
           <DetailRow label="Role">
             <StatusBadge status={user.role} />
@@ -157,7 +142,6 @@ export default function UserDetailScreen() {
           </DetailRow>
         </View>
 
-        {/* ── Feedback messages ── */}
         {actionSuccess ? (
           <View style={styles.successBanner}>
             <Text style={styles.successText}>✓ {actionSuccess}</Text>
@@ -170,11 +154,9 @@ export default function UserDetailScreen() {
           </View>
         ) : null}
 
-        {/* ── Action buttons — shown conditionally based on current status ── */}
         <View style={styles.actions}>
           <Text style={styles.actionsTitle}>Account Actions</Text>
 
-          {/* Suspend — only for active users */}
           {user.status === 'active' && (
             <AppButton
               label="Suspend Account"
@@ -192,7 +174,6 @@ export default function UserDetailScreen() {
             />
           )}
 
-          {/* Ban — for active or suspended users */}
           {(user.status === 'active' || user.status === 'suspended') && (
             <AppButton
               label="Ban Account"
@@ -210,7 +191,6 @@ export default function UserDetailScreen() {
             />
           )}
 
-          {/* Reactivate — for suspended or banned users */}
           {(user.status === 'suspended' || user.status === 'banned') && (
             <AppButton
               label="Reactivate Account"
@@ -230,7 +210,6 @@ export default function UserDetailScreen() {
         </View>
       </ScrollView>
 
-      {/* Confirm modal — shown when an action is requested */}
       {pendingAction && (
         <ConfirmModal
           visible={!!pendingAction}
@@ -247,7 +226,6 @@ export default function UserDetailScreen() {
   );
 }
 
-// Small helper component for a label + right-side content row
 function DetailRow({
   label,
   children,

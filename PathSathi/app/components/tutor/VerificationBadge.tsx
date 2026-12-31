@@ -1,8 +1,3 @@
-// components/tutor/VerificationBadge.tsx
-// Displays tutor verification status as a pill badge.
-// Rejected state shows the reason in a highlighted box — rendered separately
-// on the Profile screen; this component is just the badge pill.
-
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';

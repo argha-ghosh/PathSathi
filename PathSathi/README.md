@@ -174,8 +174,15 @@ Scan the QR code with Expo Go (Android) or the Camera app (iOS).
 | Student | rahim@example.com | password123 |
 | Tutor (approved) | arif@example.com | password123 |
 | Tutor (pending) | mitu@example.com | password123 |
-| Moderator | fatima@pathsathi.com | mod123 |
-| Admin | admin@pathsathi.com | admin123 |
+
+The seed also creates one moderator and one admin account. Their first passwords
+are only for local development. Change both before the server is online:
+
+```bash
+cd server
+npm run set-password -- admin@pathsathi.com
+npm run set-password -- fatima@pathsathi.com
+```
 
 ---
 
@@ -219,6 +226,27 @@ router.get('/:id', validateId, requireAuth, async (req, res, next) => {
 ```
 
 Add your migration files in `server/migrations/` using your number range.
+
+---
+
+## Deploying the server (Render, free plan)
+
+Create a **Web Service** from this repository:
+
+| Setting | Value |
+|---------|-------|
+| Branch | `main` |
+| Root directory | `PathSathi/server` |
+| Build command | `npm ci` |
+| Start command | `npm start` |
+| Health check path | `/api/health` |
+
+Environment variables, typed in the Render dashboard and never committed:
+`NODE_ENV=production`, `DATABASE_URL`, `JWT_SECRET` (a new long random string),
+`JWT_EXPIRES_IN=7d`, and the storage values from `.env.example`.
+
+Run `npm run db:migrate` against the same database before each new version.
+The free plan sleeps after 15 minutes without use, so the first request can take about a minute.
 
 ---
 

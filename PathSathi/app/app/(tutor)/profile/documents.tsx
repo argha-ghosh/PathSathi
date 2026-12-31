@@ -1,13 +1,3 @@
-// app/(tutor)/profile/documents.tsx
-// Verification Documents screen.
-//
-// Top:    upload card — choose type → Take Photo / Choose from Gallery /
-//         Choose PDF → preview → Upload.
-// Bottom: my documents with status; tap to open, delete while pending.
-//
-// Data:   useMyDocuments (useReducer) for the list, upload and delete;
-//         useDocumentPicker for camera / gallery / PDF and file checks.
-
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
@@ -55,7 +45,6 @@ export default function DocumentsScreen() {
 
   const canUpload = docType !== null && picker.picked !== null && !docs.uploading;
 
-  // ── Upload ────────────────────────────────────────────────────────────
   async function handleUpload() {
     if (!docType || !picker.picked || docs.uploading) return;
     const ok = await docs.upload(picker.picked, docType);
@@ -63,10 +52,8 @@ export default function DocumentsScreen() {
       picker.clear();
       setDocType(null);
     }
-    // On failure the chosen file and type stay, so I can just tap Upload again.
   }
 
-  // ── Delete (pending only) — asks first ────────────────────────────────
   function handleDelete(id: string) {
     const doc = docs.documents.find((d) => d.id === id);
     if (!doc || docs.deletingId) return;
@@ -79,7 +66,6 @@ export default function DocumentsScreen() {
     });
   }
 
-  // ── Open a file — gets a fresh link if ours has expired ───────────────
   async function handleOpen(id: string) {
     setOpenError(null);
     setOpeningId(id);
@@ -112,12 +98,18 @@ export default function DocumentsScreen() {
           />
         }
       >
-        {/* ── Upload card ─────────────────────────────────────────── */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Upload a document</Text>
           <Text style={styles.cardSub}>JPG, PNG or PDF, up to 5 MB.</Text>
 
-          {/* 1. Document type */}
+          {/* The app is a public demo, so nobody should send a real ID */}
+          <View style={[styles.noticeBox, styles.noticeRow]}>
+            <Ionicons name="warning-outline" size={18} color={Colors.warning} />
+            <Text style={styles.noticeText}>
+              This is a student project demo. Please upload sample documents only, never your real NID or ID card.
+            </Text>
+          </View>
+
           <Text style={styles.stepLabel}>1. Document type</Text>
           <View style={styles.typeRow} accessibilityRole="radiogroup">
             {DOC_TYPES.map((type) => {
@@ -141,7 +133,6 @@ export default function DocumentsScreen() {
             })}
           </View>
 
-          {/* 2. Source */}
           <Text style={styles.stepLabel}>2. Choose a file</Text>
           <View style={styles.sourceRow}>
             <SourceButton icon="camera-outline"   label="Take Photo"          onPress={picker.takePhoto}         disabled={docs.uploading} />
@@ -149,7 +140,6 @@ export default function DocumentsScreen() {
             <SourceButton icon="document-outline" label="Choose PDF"          onPress={picker.choosePdf}         disabled={docs.uploading} />
           </View>
 
-          {/* Camera permission refused */}
           {picker.cameraDenied ? (
             <View style={styles.noticeBox} accessibilityRole="alert">
               <View style={styles.noticeRow}>
@@ -177,12 +167,10 @@ export default function DocumentsScreen() {
             </View>
           ) : null}
 
-          {/* File type / size problem */}
           {picker.pickError ? (
             <Text style={styles.errorText} accessibilityRole="alert">{picker.pickError}</Text>
           ) : null}
 
-          {/* 3. Preview + Upload */}
           {picker.picked ? (
             <PickedPreview file={picker.picked} onRemove={picker.clear} disabled={docs.uploading} />
           ) : null}
@@ -219,7 +207,6 @@ export default function DocumentsScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* ── My documents ────────────────────────────────────────── */}
         <Text style={styles.sectionTitle}>My documents</Text>
 
         {docs.deleteError ? (
@@ -242,7 +229,7 @@ export default function DocumentsScreen() {
             <EmptyState
               icon="folder-open-outline"
               title="No documents yet"
-              description="Upload your NID, student ID or a certificate so a moderator can verify you."
+              description="Upload a sample NID, student ID or certificate so a moderator can verify you."
             />
           </View>
         ) : (
@@ -264,7 +251,6 @@ export default function DocumentsScreen() {
   );
 }
 
-// ── SourceButton ──────────────────────────────────────────────────────────
 interface SourceButtonProps {
   icon: React.ComponentProps<typeof Ionicons>['name'];
   label: string;
@@ -287,7 +273,6 @@ function SourceButton({ icon, label, onPress, disabled }: SourceButtonProps) {
   );
 }
 
-// ── PickedPreview — photo thumbnail or PDF name ───────────────────────────
 function formatSize(bytes: number | null): string {
   if (bytes === null) return '';
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
@@ -334,7 +319,6 @@ function PickedPreview({ file, onRemove, disabled }: PickedPreviewProps) {
   );
 }
 
-// ── Styles ────────────────────────────────────────────────────────────────
 const styles = StyleSheet.create({
   safe:          { flex: 1, backgroundColor: Colors.background },
   scroll:        { flex: 1 },

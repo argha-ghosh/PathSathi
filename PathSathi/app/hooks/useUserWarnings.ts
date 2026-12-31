@@ -1,7 +1,3 @@
-// hooks/useUserWarnings.ts
-// State for the User Warnings screen (strike system), managed with useReducer.
-// Loads one user's warning history, issues a warning and revokes a warning.
-
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useReducer, useRef } from 'react';
 import { getUserWarnings, issueWarning, revokeWarning } from '../services/moderationApi';
@@ -14,7 +10,7 @@ interface State {
   refreshing: boolean;
   issuing: boolean;
   issueError: string | null;
-  justEscalated: boolean; // the warning I just gave was the one that escalated
+  justEscalated: boolean;
   revokingId: string | null;
   revokeError: string | null;
 }
@@ -45,7 +41,6 @@ const initialState: State = {
 function reducer(state: State, action: Action): State {
   switch (action.type) {
     case 'FETCH_START':
-      // silent = keep showing the current history while refreshing.
       return action.silent
         ? { ...state, refreshing: true }
         : { ...state, status: 'loading', error: null };
@@ -63,7 +58,7 @@ function reducer(state: State, action: Action): State {
         justEscalated: action.escalated,
         data: state.data && {
           ...state.data,
-          warnings: [action.warning, ...state.data.warnings], // newest first
+          warnings: [action.warning, ...state.data.warnings],
           activeCount: action.activeWarnings,
           hasOpenEscalation: state.data.hasOpenEscalation || action.escalated,
         },
@@ -77,7 +72,7 @@ function reducer(state: State, action: Action): State {
       return {
         ...state,
         revokingId: null,
-        justEscalated: false, // the count changed, so use the general banner text
+        justEscalated: false,
         data: state.data && {
           ...state.data,
           warnings: state.data.warnings.map((w) =>
@@ -117,7 +112,7 @@ export function useUserWarnings(userId: string) {
       }
     } catch (err) {
       if (mountedRef.current) {
-        loadedOnceRef.current = false; // Retry shows the spinner again
+        loadedOnceRef.current = false;
         dispatch({ type: 'FETCH_ERROR', error: messageOf(err, 'Failed to load warnings.') });
       }
     }

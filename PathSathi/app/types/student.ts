@@ -1,8 +1,3 @@
-// types/student.ts
-// Domain types for the Student module, matched 1:1 to the JSON the
-// Student API routes return (camelCase, NUMERIC as numbers, ISO dates).
-// Reviews (N1) and reports (N2) get their types when those branches land.
-
 export interface StudentUser {
   id: string;
   name: string;
@@ -11,8 +6,6 @@ export interface StudentUser {
   role: 'student';
 }
 
-// ── Tutor profile (read-only, public student view) ───────────────
-// No photo and no teaching method: neither exists in the database.
 // 'education' backs up 'university' on screens when university is empty.
 export type TutorVerificationStatus = 'pending' | 'verified' | 'rejected';
 
@@ -40,7 +33,6 @@ export interface TutorProfilePublic {
   teachingMethod?: string;
 }
 
-// Compact tutor summary nested in each applicant card.
 export interface TutorSummary {
   id: string;
   name: string;
@@ -52,7 +44,6 @@ export interface TutorSummary {
   reviewCount: number;
 }
 
-// ── Student tuition post ─────────────────────────────────────────
 export type StudentPostStatus = 'open' | 'closed';
 export type TutorGender = 'Male' | 'Female' | 'Any';
 export type TeachingMethod = 'Home Tuition' | 'Online' | 'Both';
@@ -62,7 +53,7 @@ export interface StudentTuitionPost {
   studentId: string;
   studentName: string;
   title: string;
-  subjects: string[];      // at least one
+  subjects: string[];
   classLevel: string;
   numberOfStudents: number | null;
   tutorGender: TutorGender | null;
@@ -84,7 +75,7 @@ export interface StudentTuitionPost {
 // salary is stored as the post's salary; maximum goes to max_salary.
 export interface CreatePostPayload {
   title: string;
-  subjects: string[];      // at least one
+  subjects: string[];
   classLevel: string;
   area: string;
   daysPerWeek: number;
@@ -99,7 +90,6 @@ export interface CreatePostPayload {
   district?: string;
 }
 
-// ── Applications on my posts ─────────────────────────────────────
 export type StudentApplicationStatus = 'pending' | 'accepted' | 'rejected';
 
 export interface StudentApplication {
@@ -112,7 +102,6 @@ export interface StudentApplication {
   appliedAt: string;
 }
 
-// ── Reviews (N1) ────────────────────────────────────────────────
 // Server never returns studentId — only the reviewer's display name.
 export interface Review {
   id: string;
@@ -126,11 +115,10 @@ export interface Review {
   studentId?: string;
 }
 
-// POST /api/tutors/:id/reviews response
 export interface SubmitReviewResponse {
   review: Review;
-  rating: number;      // updated running average
-  reviewCount: number; // updated total
+  rating: number;
+  reviewCount: number;
 }
 
 export interface CanReviewResponse {
@@ -152,7 +140,6 @@ export interface BookingRequest {
   createdAt: string;
 }
 
-// ── Reports (N2) ────────────────────────────────────────────────
 export type ReportReason =
   | 'fake_profile'
   | 'scam_or_advance_fee'
@@ -163,7 +150,7 @@ export type ReportStatus = 'open' | 'actioned' | 'dismissed' | 'escalated';
 
 export interface Report {
   id: string;
-  targetType: 'user' | 'post'; // a tutor, or a tuition post (reported by a tutor)
+  targetType: 'user' | 'post';
   targetId: string;
   reason: ReportReason;
   details: string | null;
@@ -178,8 +165,6 @@ export interface CreateReportPayload {
   details?: string;
 }
 
-// ── Tutor browsing filters ──────────────────────────────────────
-// No teachingMethod filter: tutors have none in the database.
 export interface TutorFilters {
   search: string;
   subject?: string;

@@ -1,10 +1,8 @@
-// components/StarRating.tsx — display + interactive star rating
 import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Colors, Spacing, Typography } from '../constants/theme';
 
-// ── Display only (read-only) ─────────────────────────────────────
 interface DisplayProps {
   rating: number;
   reviewCount?: number;
@@ -43,7 +41,6 @@ export function StarRatingDisplay({
   );
 }
 
-// ── Interactive (for submitting a review) ───────────────────────
 interface InteractiveProps {
   value: number;
   onChange: (v: number) => void;

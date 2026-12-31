@@ -1,6 +1,3 @@
-// routes/health.js
-// GET /api/health — simple liveness check with DB ping.
-
 'use strict';
 
 const { Router } = require('express');

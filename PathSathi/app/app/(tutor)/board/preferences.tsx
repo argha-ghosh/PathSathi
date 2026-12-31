@@ -1,13 +1,3 @@
-// app/(tutor)/board/preferences.tsx
-// Recommendation preferences: subjects (required), class levels, areas and a
-// minimum salary. Opened from the Recommended list.
-//
-// - Subjects and class levels come from GET /api/categories (useCategories).
-// - Areas are the fixed list shared with the filter sheet.
-// - Saved values are loaded first; a saved value that is no longer in the
-//   server's list still shows as selected so it can be removed (withSelected).
-// - After saving we go back; the Recommended list refreshes on focus.
-
 import { router } from 'expo-router';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -35,7 +25,7 @@ import {
 import { useCategories, withSelected } from '../../../hooks/useCategories';
 import { useKeyboardHeight } from '../../../hooks/useKeyboardHeight';
 import { usePreferences } from '../../../hooks/usePreferences';
-import { AREAS } from '../../../mocks/options'; // fixed list of areas
+import { AREAS } from '../../../mocks/options';
 import type { TutorPreferences } from '../../../types/tutor';
 
 const MAX_SALARY = 10_000_000; // same limit as the server
@@ -44,7 +34,7 @@ interface FormValues {
   subjects: string[];
   classLevels: string[];
   areas: string[];
-  minSalaryText: string; // what is typed; '' = no minimum
+  minSalaryText: string;
 }
 
 const EMPTY_FORM: FormValues = { subjects: [], classLevels: [], areas: [], minSalaryText: '' };
@@ -87,15 +77,12 @@ export default function PreferencesScreen() {
   const [values, setValues] = useState<FormValues | null>(null);
   const [errors, setErrors] = useState<FormErrors>({});
 
-  // Fill the form once, when the saved preferences arrive.
   useEffect(() => {
     if (!prefs.loading && !prefs.error && values === null) {
       setValues(toForm(prefs.data));
     }
   }, [prefs.loading, prefs.error, prefs.data, values]);
 
-  // Keyboard: add its height as space at the bottom and scroll so the salary
-  // box and the Save button stay above it.
   const scrollRef = useRef<ScrollView>(null);
   const keyboardHeight = useKeyboardHeight();
   useEffect(() => {
@@ -137,7 +124,6 @@ export default function PreferencesScreen() {
       areas:       form.areas,
       minSalary:   text === '' ? null : Number(text),
     });
-    // The Recommended list reloads itself when the Board comes back into focus.
     if (ok) router.back();
   }
 

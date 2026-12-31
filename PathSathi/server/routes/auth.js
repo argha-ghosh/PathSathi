@@ -1,8 +1,3 @@
-// routes/auth.js
-// POST /api/auth/register   — student or tutor only
-// POST /api/auth/login      — all roles; 403 if suspended or banned
-// GET  /api/auth/me         — returns the current user from the token
-
 'use strict';
 
 const { Router } = require('express');
@@ -16,14 +11,12 @@ const { createError } = require('../lib/errorHandler');
 
 const router = Router();
 
-// ── Helper: sign a JWT ────────────────────────────────────────────
 function signToken(userId) {
   return jwt.sign({ sub: userId }, process.env.JWT_SECRET, {
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 }
 
-// ── POST /api/auth/register ───────────────────────────────────────
 router.post(
   '/register',
   validate.body(['name', 'email', 'password', 'role']),
@@ -40,7 +33,6 @@ router.post(
         return next(createError(400, 'VALIDATION_ERROR', 'Password must be at least 6 characters.'));
       }
 
-      // Check duplicate email (any role)
       const { rows: existing } = await pool.query(
         'SELECT id FROM users WHERE email = $1',
         [email.toLowerCase().trim()],
@@ -66,7 +58,6 @@ router.post(
 
       const user = rows[0];
 
-      // Create a blank tutor profile automatically
       if (role === 'tutor') {
         await pool.query(
           `INSERT INTO tutor_profiles (user_id) VALUES ($1) ON CONFLICT DO NOTHING`,
@@ -82,7 +73,6 @@ router.post(
   },
 );
 
-// ── POST /api/auth/login ──────────────────────────────────────────
 router.post(
   '/login',
   validate.body(['email', 'password']),
@@ -124,7 +114,6 @@ router.post(
   },
 );
 
-// ── GET /api/auth/me ──────────────────────────────────────────────
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
     const { rows } = await pool.query(
@@ -140,10 +129,6 @@ router.get('/me', requireAuth, async (req, res, next) => {
   }
 });
 
-// ── PUT /api/auth/profile ─────────────────────────────────────────
-// Update name, phone and/or profile photo.
-// Body: { name, phone?, photo? }
-// photo must be a data URI string ("data:image/jpeg;base64,...") or null.
 // A base64 photo can be large, so Express is already set to 10mb in index.js.
 
 router.put(
@@ -163,11 +148,11 @@ router.put(
     // photo: accept a data URI string, explicit null to clear, or undefined to leave unchanged
     let photo;
     if (req.body.photo === null) {
-      photo = null;                                // clear the photo
+      photo = null;
     } else if (typeof req.body.photo === 'string' && req.body.photo.startsWith('data:image/')) {
-      photo = req.body.photo;                      // new photo
+      photo = req.body.photo;
     } else {
-      photo = undefined;                           // not supplied — keep existing value
+      photo = undefined;
     }
 
     try {

@@ -1,6 +1,3 @@
-// mocks/options.ts
-// Static option lists shared across filters, edit form, and mock data generation.
-
 export const SUBJECTS: string[] = [
   'Math',
   'Physics',
@@ -54,7 +51,6 @@ export const DAYS_OF_WEEK: string[] = [
   'Fri',
 ];
 
-// ── Student Module options ────────────────────────────────────────
 export const DIVISIONS: string[] = [
   'Dhaka', 'Chittagong', 'Rajshahi', 'Khulna', 'Sylhet', 'Barisal', 'Rangpur', 'Mymensingh',
 ];

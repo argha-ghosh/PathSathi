@@ -1,8 +1,3 @@
-// hooks/usePreferences.ts
-// Loads and saves my recommendation preferences.
-//   GET /api/tutors/me/preferences → null if never saved
-//   PUT /api/tutors/me/preferences → saved values (400 if invalid)
-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getMyPreferences, saveMyPreferences } from '../services/tutorApi';
 import type { TutorPreferences } from '../types/tutor';

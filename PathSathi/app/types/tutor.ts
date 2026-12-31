@@ -1,6 +1,3 @@
-// types/tutor.ts
-// Shared domain types for the Tutor module.
-
 export type PostStatus = 'open' | 'closed';
 
 // Withdrawing deletes the application (DELETE /api/applications/:id),
@@ -13,7 +10,7 @@ export type VerificationStatus = 'pending' | 'verified' | 'rejected';
 export interface TuitionPost {
   id: string;
   title: string;
-  subjects: string[];      // at least one
+  subjects: string[];
   classLevel: string;
   area: string;
   salary: number;
@@ -49,14 +46,10 @@ export interface TutorProfile {
   verification: { status: VerificationStatus; reason?: string };
 }
 
-// ── Verification documents ──────────────────────────────────────────────
-
 export type DocType = 'nid' | 'student_id' | 'certificate';
 
-// Set by a moderator; the tutor can only delete while 'pending'.
 export type DocumentStatus = 'pending' | 'approved' | 'rejected';
 
-// One row from GET /api/tutors/me/documents.
 export interface TutorDocument {
   id: string;
   docType: DocType;
@@ -67,35 +60,28 @@ export interface TutorDocument {
   fileUrl: string;
 }
 
-// A file picked on the phone, before it is uploaded.
 export interface PickedFile {
   uri: string;
   name: string;
   mimeType: 'image/jpeg' | 'image/png' | 'application/pdf';
-  size: number | null; // bytes; null if the picker did not report it
+  size: number | null;
   kind: 'image' | 'pdf';
 }
 
-// ── Preferences and recommended tuitions ────────────────────────────────
-
-// GET / PUT /api/tutors/me/preferences
 export interface TutorPreferences {
-  subjects: string[];      // at least one
+  subjects: string[];
   classLevels: string[];   // empty = any class level
   areas: string[];         // empty = any area
   minSalary: number | null; // null = no minimum
 }
 
-// Which preference a post matched.
 export type MatchKey = 'subject' | 'classLevel' | 'area' | 'salary';
 
-// A normal post plus how well it matches my preferences.
 export interface RecommendedPost extends TuitionPost {
-  matchScore: number;     // 1..maxScore
-  matched: MatchKey[];    // e.g. ['subject', 'area']
+  matchScore: number;
+  matched: MatchKey[];
 }
 
-// GET /api/tutors/me/recommendations
 export interface RecommendationsPage {
   items: RecommendedPost[];
   total: number;
@@ -103,14 +89,12 @@ export interface RecommendationsPage {
   hasPreferences: boolean; // false → I have never saved preferences
 }
 
-// One "your application was accepted" notification.
-// GET /api/tutors/me/notifications → { items, count }
 export interface AcceptNotification {
   applicationId: string;
   postId: string;
   postTitle: string;
   guardianName: string;
-  appliedAt: string;      // ISO string
+  appliedAt: string;
 }
 
 export interface AcceptNotificationsResponse {
@@ -118,7 +102,6 @@ export interface AcceptNotificationsResponse {
   count: number;
 }
 
-// One row from GET /api/categories.
 export interface Category {
   id: string;
   type: 'subject' | 'class_level';

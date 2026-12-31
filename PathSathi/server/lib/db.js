@@ -1,6 +1,3 @@
-// lib/db.js
-// Single shared pg Pool.  Every module that needs the database imports this.
-
 'use strict';
 
 const { Pool } = require('pg');

@@ -1,34 +1,3 @@
-// routes/student.js
-// Student endpoints — router mounted at /api in server/index.js.
-// This file writes the full path for every route it owns.
-// All routes require login AND the student role.
-//
-// OWNER: Samiul (migrations 100-199)
-//
-// Full paths this file owns:
-//   GET    /api/tutors                            (approved tutors only)
-//   GET    /api/tutors/:id                        (validateId guards :id)
-//   POST   /api/posts
-//   GET    /api/posts/mine                        ← literal before /:id routes
-//   PATCH  /api/posts/:id/status                   (validateId guards :id)
-//   GET    /api/posts/:id/applications             (validateId guards :id)
-//   PATCH  /api/applications/:id/status            (validateId guards :id)
-//   GET    /api/saved-tutors
-//   POST   /api/saved-tutors
-//   DELETE /api/saved-tutors/:tutorId              (validateId.param('tutorId'))
-//
-//   GET    /api/tutors/:id/reviews              (validateId guards :id)
-//   POST   /api/tutors/:id/reviews              (validateId guards :id)
-//   GET    /api/tutors/:id/can-review            (validateId guards :id)
-//   POST   /api/reports
-//   GET    /api/reports/mine
-//
-// Rules:
-//   - Auth goes on each individual route, never on router.use().
-//   - Declare literal routes (e.g. /posts/mine) before param routes.
-//   - Identity comes from req.user.id only; ownership is checked in SQL.
-//   - Never SELECT email, phone or password_hash anywhere in this file.
-
 'use strict';
 
 const { Router }   = require('express');
@@ -41,15 +10,10 @@ const { createError } = require('../lib/errorHandler');
 
 const router = Router();
 
-// ── Shared constants ─────────────────────────────────────────────
-
-// A UUID in 8-4-4-4-12 hex form (same pattern validateId accepts).
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const TUTOR_GENDERS   = ['Male', 'Female', 'Any'];
 const TEACHING_METHODS = ['Home Tuition', 'Online', 'Both'];
-
-// ── Formatting helpers (DB snake_case → client camelCase) ────────
 
 function toIso(value) {
   return value instanceof Date ? value.toISOString() : value;
@@ -105,14 +69,6 @@ function formatTutor(row) {
   };
 }
 
-/**
- * Map one tuition_posts row (plus student name and applicant count)
- * into the camelCase shape the student screens use.
- *
- *   salary      (NUMERIC) → minSalary as Number   (form's minimum salary)
- *   max_salary  (NUMERIC) → maxSalary as Number | null
- *   details     (TEXT)    → description
- */
 function formatPost(row) {
   return {
     id:               row.id,
@@ -141,10 +97,6 @@ function formatPost(row) {
   };
 }
 
-/**
- * Map one applications row (joined with the applying tutor's public
- * profile) into the camelCase shape used by the applicants modal.
- */
 function formatApplication(row) {
   const reviewCount = parseInt(row.tutor_review_count, 10) || 0;
   return {
@@ -168,8 +120,6 @@ function formatApplication(row) {
     },
   };
 }
-
-// ── Shared SELECT fragments ──────────────────────────────────────
 
 // Public tutor columns + review aggregates. u.email/u.phone and
 // u.password_hash are deliberately absent.
@@ -202,7 +152,6 @@ const TUTOR_SOURCE = `
   ) agg ON TRUE
 `;
 
-// One tuition post plus its owner's name and its applicant count.
 const POST_SELECT = `
   SELECT
     tp.*,
@@ -212,7 +161,6 @@ const POST_SELECT = `
   JOIN users u ON u.id = tp.student_id
 `;
 
-// One application plus the applying tutor's public profile columns.
 const APP_SELECT = `
   SELECT
     a.id,
@@ -238,8 +186,6 @@ const APP_SELECT = `
   ) agg ON TRUE
 `;
 
-// ── Pagination helper ────────────────────────────────────────────
-
 function parsePageLimit(req) {
   const page  = parseInt(req.query.page  ?? '1', 10);
   const limit = parseInt(req.query.limit ?? '20', 10);
@@ -255,15 +201,6 @@ function parsePageLimit(req) {
   return { page, limit };
 }
 
-// ══════════════════════════════════════════════════════════════════
-// Tutor browsing
-// ══════════════════════════════════════════════════════════════════
-
-// ── GET /api/tutors ───────────────────────────────────────────────
-// Approved tutors only. Query params (all optional):
-//   search, subject, classLevel, area, minSalary, maxSalary, page, limit
-// Returns { items, total }.
-
 router.get(
   '/tutors',
   requireAuth,
@@ -274,7 +211,6 @@ router.get(
       if (pl.error) return next(pl.error);
       const { page, limit } = pl;
 
-      // ── Salary filter validation ─────────────────────────────
       let minSalary;
       let maxSalary;
       if (req.query.minSalary !== undefined) {
@@ -293,7 +229,6 @@ router.get(
         return next(createError(400, 'VALIDATION_ERROR', 'minSalary must not be greater than maxSalary.'));
       }
 
-      // ── Build the WHERE clause dynamically ────────────────────
       const conditions = [`u.role = 'tutor'`, `tp.verification_status = 'approved'`];
       const params     = [];
 
@@ -348,9 +283,6 @@ router.get(
   },
 );
 
-// ── GET /api/tutors/:id ──────────────────────────────────────────
-// One approved tutor. 404 for unknown ids, non-tutors and unapproved tutors.
-
 router.get(
   '/tutors/:id',
   validateId,
@@ -377,17 +309,8 @@ router.get(
   },
 );
 
-// ══════════════════════════════════════════════════════════════════
-// Tuition posts
-// ══════════════════════════════════════════════════════════════════
-
 const MAX_POST_SUBJECTS = 10;
 
-/**
- * Read the subjects of a new post from the body.
- * Returns { subjects } on success or { error } with a message for the 400.
- * The same subject sent twice is kept once.
- */
 function readPostSubjects(b) {
   const raw = b.subjects !== undefined && b.subjects !== null ? b.subjects : [b.subject];
   if (!Array.isArray(raw)) {
@@ -410,17 +333,9 @@ function readPostSubjects(b) {
   return { subjects };
 }
 
-// ── POST /api/posts ───────────────────────────────────────────────
-// Create one of MY tuition posts. Body (camelCase):
-//   title, subjects, classLevel, area, daysPerWeek, minSalary, maxSalary,
-//   description  (required)
-//   subjects is a list with at least one subject. An older app sends one
-//   "subject" text instead, and that still works.
-//   numberOfStudents, tutorGender, teachingMethod, preferredTime,
-//   division, district  (optional)
+// An older app sends one "subject" text instead of the "subjects" list, and that still works.
 // The form's minimum salary is stored in tuition_posts.salary and its
 // description in tuition_posts.details (see migration 100).
-// 201 → the created post, including applicantCount: 0.
 
 router.post(
   '/posts',
@@ -430,7 +345,6 @@ router.post(
   async (req, res, next) => {
     const b = req.body;
 
-    // ── Required text fields ────────────────────────────────────
     const title = typeof b.title === 'string' ? b.title.trim() : '';
     if (title.length < 5 || title.length > 120) {
       return next(createError(400, 'VALIDATION_ERROR', 'Title must be 5–120 characters.'));
@@ -448,7 +362,6 @@ router.post(
       return next(createError(400, 'VALIDATION_ERROR', 'Area is required.'));
     }
 
-    // ── Required numbers ───────────────────────────────────────
     const daysPerWeek = Number(b.daysPerWeek);
     if (!Number.isInteger(daysPerWeek) || daysPerWeek < 1 || daysPerWeek > 7) {
       return next(createError(400, 'VALIDATION_ERROR', 'Days per week must be an integer between 1 and 7.'));
@@ -469,7 +382,6 @@ router.post(
       return next(createError(400, 'VALIDATION_ERROR', 'Description must be 6–2000 characters.'));
     }
 
-    // ── Optional fields from migration 100 ─────────────────────
     let numberOfStudents = null;
     if (b.numberOfStudents !== undefined && b.numberOfStudents !== null && b.numberOfStudents !== '') {
       const n = Number(b.numberOfStudents);
@@ -529,8 +441,6 @@ router.post(
   },
 );
 
-// ── GET /api/posts/mine ───────────────────────────────────────────
-// My posts, newest first, each with its applicantCount.
 // Declared before any /posts/:... route so the literal wins.
 
 router.get(
@@ -553,13 +463,8 @@ router.get(
   },
 );
 
-// ── PATCH /api/posts/:id/status ───────────────────────────────────
-// Open or close one of MY posts. Body: { status: 'open' | 'closed' }.
 // There is no "filled" status in the database — accepting an application
 // closes the post instead.
-//   400 – missing/invalid status
-//   404 – unknown post, or a post owned by another student
-//   409 – post is removed, or already in the requested status
 
 router.patch(
   '/posts/:id/status',
@@ -611,13 +516,9 @@ router.patch(
   },
 );
 
-// ── DELETE /api/posts/:id ─────────────────────────────────────────
 // Soft-delete one of MY posts by setting its status to 'removed'.
 // The row stays in the database so existing applications are preserved,
 // but GET /api/posts/mine never returns removed posts.
-//   404 – unknown post or owned by another student
-//   409 – already removed
-//   204 – done
 
 router.delete(
   '/posts/:id',
@@ -648,14 +549,6 @@ router.delete(
   },
 );
 
-// ══════════════════════════════════════════════════════════════════
-// Applications on my posts
-// ══════════════════════════════════════════════════════════════════
-
-// ── GET /api/posts/:id/applications ───────────────────────────────
-// Every application on one of MY posts, newest first.
-//   404 – unknown post, or a post owned by another student
-
 router.get(
   '/posts/:id/applications',
   validateId,
@@ -684,21 +577,8 @@ router.get(
   },
 );
 
-// ── PATCH /api/applications/:id/status ─────────────────────────────
-// Accept or reject one pending application on one of MY posts.
-// Body: { status: 'accepted' | 'rejected' }.
-//
-// Accepting runs in ONE transaction and locks the rows so two taps (or
-// two students' requests) can never accept two tutors for one post:
-//   1. SELECT the post row FOR UPDATE     → post must still be open
-//   2. SELECT the application FOR UPDATE  → must still be pending
-//   3. mark this application accepted
-//   4. close the post
-//   5. reject the post's other pending applications
-//
-//   400 – missing/invalid status
-//   404 – unknown application, or application on someone else's post
-//   409 – application no longer pending, or its post is already closed
+// Accepting runs in ONE transaction and locks the rows, so two taps (or
+// two students' requests) can never accept two tutors for one post.
 
 router.patch(
   '/applications/:id/status',
@@ -712,7 +592,6 @@ router.patch(
     }
 
     try {
-      // ── Locate the application and its post; check ownership ──
       const { rows: ctx } = await pool.query(
         `SELECT a.id AS app_id, a.status AS app_status,
                 tp.id AS post_id, tp.student_id AS post_student, tp.status AS post_status
@@ -803,13 +682,6 @@ router.patch(
   },
 );
 
-// ══════════════════════════════════════════════════════════════════
-// Saved tutors (bookmarks)
-// ══════════════════════════════════════════════════════════════════
-
-// ── GET /api/saved-tutors ─────────────────────────────────────────
-// Tutors I have saved, most recently saved first.
-
 router.get(
   '/saved-tutors',
   requireAuth,
@@ -836,13 +708,6 @@ router.get(
     }
   },
 );
-
-// ── POST /api/saved-tutors ────────────────────────────────────────
-// Save (bookmark) a tutor. Body: { tutorId }.
-//   400 – missing tutorId or not a UUID
-//   404 – no tutor with that id
-//   409 – already saved (UNIQUE(student_id, tutor_id), PG 23505)
-//   201 → { tutorId, tutor }
 
 router.post(
   '/saved-tutors',
@@ -887,9 +752,6 @@ router.post(
   },
 );
 
-// ── DELETE /api/saved-tutors/:tutorId ──────────────────────────────
-// Unsave a tutor. 204 on success, 404 if I never saved that tutor.
-
 router.delete(
   '/saved-tutors/:tutorId',
   validateId.param('tutorId'),
@@ -911,10 +773,6 @@ router.delete(
   },
 );
 
-// ══════════════════════════════════════════════════════════════════
-// Reviews (N1)
-// ══════════════════════════════════════════════════════════════════
-
 /**
  * Map one reviews row into the client shape.
  * student_id is intentionally omitted — callers only need the name.
@@ -930,10 +788,6 @@ function formatReview(row) {
   };
 }
 
-// ── GET /api/tutors/:id/reviews ───────────────────────────────────
-// Public list of reviews for one approved tutor, newest first.
-// 404 if the tutor does not exist or is not approved.
-
 router.get(
   '/tutors/:id/reviews',
   validateId,
@@ -941,7 +795,6 @@ router.get(
   requireRole('student'),
   async (req, res, next) => {
     try {
-      // Confirm the tutor exists and is approved.
       const { rows: tutorRows } = await pool.query(
         `SELECT u.id FROM users u
          JOIN tutor_profiles tp ON tp.user_id = u.id
@@ -971,13 +824,6 @@ router.get(
   },
 );
 
-// ── GET /api/tutors/:id/can-review ────────────────────────────────
-// Returns { allowed: boolean } so the client can show or hide the form
-// before the student tries to submit.
-// allowed = true when ALL of:
-//   - the student has an accepted application from this tutor
-//   - the student has not already reviewed this tutor
-
 router.get(
   '/tutors/:id/can-review',
   validateId,
@@ -985,7 +831,6 @@ router.get(
   requireRole('student'),
   async (req, res, next) => {
     try {
-      // Check accepted application from this tutor on any of this student's posts.
       const { rows: appRows } = await pool.query(
         `SELECT a.id FROM applications a
          JOIN tuition_posts tp ON tp.id = a.post_id
@@ -999,7 +844,6 @@ router.get(
         return res.json({ allowed: false });
       }
 
-      // Check whether the student already reviewed this tutor.
       const { rows: revRows } = await pool.query(
         `SELECT id FROM reviews WHERE tutor_id = $1 AND student_id = $2 LIMIT 1`,
         [req.params.id, req.user.id],
@@ -1012,17 +856,6 @@ router.get(
   },
 );
 
-// ── POST /api/tutors/:id/reviews ──────────────────────────────────
-// Submit a review for one approved tutor.
-// Body: { rating: 1–5, comment: 10–500 chars }
-//
-// Guards (server-side, in order):
-//   404 – tutor not found or not approved
-//   403 – no accepted application from this tutor on any of my posts
-//   409 – already reviewed (UNIQUE(tutor_id, student_id), PG 23505)
-//   400 – rating or comment out of range
-//   201 – created; body is the new Review plus updated { rating, reviewCount }
-
 router.post(
   '/tutors/:id/reviews',
   validateId,
@@ -1033,7 +866,6 @@ router.post(
     const tutorId   = req.params.id;
     const studentId = req.user.id;
 
-    // ── Validate body ─────────────────────────────────────────────
     const rating = Number(req.body.rating);
     if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
       return next(createError(400, 'VALIDATION_ERROR', 'Rating must be an integer between 1 and 5.'));
@@ -1047,7 +879,6 @@ router.post(
     }
 
     try {
-      // ── 404: tutor must exist and be approved ─────────────────
       const { rows: tutorRows } = await pool.query(
         `SELECT u.id FROM users u
          JOIN tutor_profiles tp ON tp.user_id = u.id
@@ -1060,7 +891,6 @@ router.post(
         return next(createError(404, 'NOT_FOUND', 'Tutor not found.'));
       }
 
-      // ── 403: must have an accepted application from this tutor ─
       const { rows: appRows } = await pool.query(
         `SELECT a.id FROM applications a
          JOIN tuition_posts tp ON tp.id = a.post_id
@@ -1075,7 +905,6 @@ router.post(
           'You can only review a tutor who has been accepted on one of your posts.'));
       }
 
-      // ── Insert (409 caught as PG 23505) ───────────────────────
       let newRow;
       try {
         const { rows } = await pool.query(
@@ -1093,7 +922,6 @@ router.post(
         throw insertErr;
       }
 
-      // ── Re-compute running average for the response ───────────
       const { rows: aggRows } = await pool.query(
         `SELECT COUNT(*) AS review_count, AVG(rating) AS avg_rating
          FROM reviews WHERE tutor_id = $1`,
@@ -1102,7 +930,6 @@ router.post(
       const reviewCount = parseInt(aggRows[0].review_count, 10);
       const avgRating   = Math.round(Number(aggRows[0].avg_rating) * 10) / 10;
 
-      // Fetch the student name for the formatted review.
       const { rows: nameRows } = await pool.query(
         `SELECT name FROM users WHERE id = $1`,
         [studentId],
@@ -1119,11 +946,6 @@ router.post(
   },
 );
 
-// ══════════════════════════════════════════════════════════════════
-// Reports (N2)
-// ══════════════════════════════════════════════════════════════════
-
-// Valid reasons a student can submit.
 const REPORT_REASONS = [
   'fake_profile',
   'scam_or_advance_fee',
@@ -1143,18 +965,6 @@ function formatReport(row) {
   };
 }
 
-// ── POST /api/reports ─────────────────────────────────────────────
-// A student reports a tutor (targetType "user").
-// A tutor reports a tuition post (targetType "post").
-// Body: { targetType, targetId, reason, details? }
-//
-// Error cases:
-//   400 – missing/invalid fields, or "other" with details < 10 chars
-//   404 – target is not an existing tutor / tuition post
-//   409 – the caller already has an open report on this target
-//       (caught as PG 23505 from the partial UNIQUE index in migration 101)
-//   201 – created; body is the new Report
-
 router.post(
   '/reports',
   requireAuth,
@@ -1164,7 +974,6 @@ router.post(
     const { targetType, targetId, reason } = req.body;
     const details = typeof req.body.details === 'string' ? req.body.details.trim() : null;
 
-    // ── Validate fields ───────────────────────────────────────────
     // Each role reports what it can see: students see tutors, tutors see posts.
     const isTutor = req.user.role === 'tutor';
     if (targetType !== (isTutor ? 'post' : 'user')) {
@@ -1187,7 +996,6 @@ router.post(
     }
 
     try {
-      // ── 404: the target must exist ────────────────────────────
       const { rows: targetRows } = await pool.query(
         isTutor
           ? `SELECT id FROM tuition_posts WHERE id = $1 AND status <> 'removed'`
@@ -1200,7 +1008,6 @@ router.post(
           : 'The reported user is not a tutor.'));
       }
 
-      // ── Insert (409 from partial UNIQUE index on open reports) ─
       let newRow;
       try {
         const { rows } = await pool.query(
@@ -1224,10 +1031,6 @@ router.post(
     }
   },
 );
-
-// ── GET /api/reports/mine ─────────────────────────────────────────
-// The calling student's or tutor's own reports, newest first.
-// Returns all statuses: open, actioned, dismissed, escalated.
 
 router.get(
   '/reports/mine',

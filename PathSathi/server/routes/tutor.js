@@ -1,31 +1,3 @@
-// routes/tutor.js
-// Tutor endpoints — router mounted at /api in server/index.js.
-// This file writes the full path for every route it owns.
-// All routes require login.
-//
-// OWNER: Argha (migrations 200-299)
-//
-// Full paths this file owns:
-//   GET    /api/tutors/me/profile                 ← literal /me before /:id
-//   PUT    /api/tutors/me/profile
-//   GET    /api/posts
-//   GET    /api/posts/:id                         (validateId guards :id)
-//   POST   /api/posts/:id/applications            (validateId guards :id)
-//   GET    /api/applications/mine
-//   DELETE /api/applications/:id                  (validateId guards :id)
-//   GET    /api/tutors/me/documents
-//   POST   /api/tutors/me/documents
-//   DELETE /api/tutors/me/documents/:id           (validateId guards :id)
-//   GET    /api/tutors/me/preferences
-//   PUT    /api/tutors/me/preferences
-//   GET    /api/tutors/me/recommendations
-//   GET    /api/tutors/me/notifications
-//   PATCH  /api/tutors/me/notifications/seen
-//
-// Rules:
-//   - Auth goes on each individual route, never on router.use().
-//   - Declare literal routes (e.g. /me/profile) before param routes (/:id).
-
 'use strict';
 
 const crypto      = require('crypto');
@@ -41,33 +13,9 @@ const { createError } = require('../lib/errorHandler');
 
 const router = Router();
 
-// ── Helpers ───────────────────────────────────────────────────────
-
-// Valid day abbreviations for the availability field.
 const VALID_DAYS = ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 
-/**
- * Map a tutor_profiles row (plus the joined users.name) into the shape
- * the client expects.
- *
- * DB column → client field:
- *   users.name             → name
- *   university             → university
- *   department             → department
- *   study_year             → year
- *   subjects (TEXT[])      → subjects
- *   class_levels (TEXT[])  → classLevels
- *   areas (TEXT[])         → areas
- *   expected_salary        → expectedSalary  (cast to Number)
- *   experience             → experience
- *   availability           → availability    (comma-split, filtered to valid days)
- *   bio                    → bio
- *   verification_status    → verification.status
- *                            "approved" in DB → "verified" in app
- *   rejection_reason       → verification.reason  (only when status is rejected)
- */
 function formatProfile(row) {
-  // availability is stored as a comma-separated string, e.g. "Sat,Sun,Mon"
   const availabilityRaw = row.availability ?? '';
   const availability = availabilityRaw
     .split(',')
@@ -101,8 +49,6 @@ function formatProfile(row) {
     verification,
   };
 }
-
-// ── GET /api/tutors/me/profile ────────────────────────────────────
 
 router.get(
   '/tutors/me/profile',
@@ -144,8 +90,6 @@ router.get(
   },
 );
 
-// ── PUT /api/tutors/me/profile ────────────────────────────────────
-
 router.put(
   '/tutors/me/profile',
   requireAuth,
@@ -165,8 +109,6 @@ router.put(
       availability,
       bio,
     } = req.body;
-
-    // ── Validate field types and values ───────────────────────────
 
     if (typeof name !== 'string' || name.trim().length === 0) {
       return next(createError(400, 'VALIDATION_ERROR', 'Name must be a non-empty string.'));
@@ -195,19 +137,16 @@ router.put(
       return next(createError(400, 'VALIDATION_ERROR', 'Expected salary must be a positive number.'));
     }
 
-    // availability is optional; sanitise to only valid day abbreviations
     const rawDays = Array.isArray(availability) ? availability : [];
     const cleanDays = rawDays.filter((d) => VALID_DAYS.includes(d));
     const availabilityStr = cleanDays.join(',');
 
     // Derive the education string so student-facing screens keep working.
-    // Format: "BSc {department}, {university} ({year})"
     const educationStr = `${department.trim()}, ${university.trim()} (${year.trim()})`;
 
     const bioStr        = typeof bio === 'string'        ? bio.trim()        : '';
     const experienceStr = typeof experience === 'string' ? experience.trim() : '';
 
-    // ── Determine the new verification status ────────────────────
     // If the tutor is currently rejected, saving the profile resets them to
     // pending so the moderator reviews the updated submission.
     // If already pending or approved, the status is left alone.
@@ -216,7 +155,6 @@ router.put(
     try {
       await client.query('BEGIN');
 
-      // 1. Fetch current verification status
       const { rows: current } = await client.query(
         'SELECT verification_status FROM tutor_profiles WHERE user_id = $1',
         [req.user.id],
@@ -228,17 +166,14 @@ router.put(
       }
 
       const currentStatus = current[0].verification_status;
-      // "rejected" → reset to "pending" and clear the rejection reason
       const newStatus        = currentStatus === 'rejected' ? 'pending' : currentStatus;
-      const newRejection     = currentStatus === 'rejected' ? null : undefined; // see query below
+      const newRejection     = currentStatus === 'rejected' ? null : undefined;
 
-      // 2. Update users.name
       await client.query(
         'UPDATE users SET name = $1 WHERE id = $2',
         [name.trim(), req.user.id],
       );
 
-      // 3. Update tutor_profiles
       await client.query(
         `UPDATE tutor_profiles SET
            bio                 = $1,
@@ -275,7 +210,6 @@ router.put(
 
       await client.query('COMMIT');
 
-      // 4. Re-read and return the updated profile
       const { rows } = await client.query(
         `SELECT
            tp.user_id,
@@ -309,20 +243,6 @@ router.put(
   },
 );
 
-// ── Helpers ───────────────────────────────────────────────────────
-
-/**
- * Map a tuition_posts row (with guardian_name joined from users) into the
- * camelCase shape the TuitionPost type expects.
- *
- * DB column       → client field
- * class_level     → classLevel
- * days_per_week   → daysPerWeek
- * details         → description
- * salary (NUMERIC)→ salary as Number
- * users.name      → guardianName
- * created_at      → createdAt (ISO string)
- */
 function formatPost(row) {
   return {
     id:           row.id,
@@ -342,25 +262,12 @@ function formatPost(row) {
   };
 }
 
-// ── GET /api/posts ────────────────────────────────────────────────
-// Returns open posts only, newest first.
-// Query params (all optional):
-//   search      – matches title, subject or area (case-insensitive)
-//   subject     – posts that include this subject
-//   classLevel  – exact match
-//   area        – exact match
-//   minSalary   – inclusive lower bound
-//   maxSalary   – inclusive upper bound
-//   page        – 1-based (default 1)
-//   limit       – rows per page (default 20, max 50)
-
 router.get(
   '/posts',
   requireAuth,
   requireRole('tutor'),
   async (req, res, next) => {
     try {
-      // ── Parse and validate pagination ─────────────────────────
       const rawPage  = req.query.page  ?? '1';
       const rawLimit = req.query.limit ?? '20';
 
@@ -377,7 +284,6 @@ router.get(
         return next(createError(400, 'VALIDATION_ERROR', 'limit must not exceed 50.'));
       }
 
-      // ── Parse and validate salary filters ─────────────────────
       let minSalary = undefined;
       let maxSalary = undefined;
 
@@ -397,28 +303,18 @@ router.get(
         return next(createError(400, 'VALIDATION_ERROR', 'minSalary must not be greater than maxSalary.'));
       }
 
-      // ── Build the WHERE clause dynamically ────────────────────
-      // We start with status = 'open' as the fixed condition, then push
-      // one clause and one value per active filter.
-      // $1 is always reserved for the fixed 'open' status value so the
-      // parameter indices stay predictable.
-
       const conditions = [`tp.status = $1`];
       const params     = ['open'];
 
-      // Helper: add a clause and its value, returning the new $N index.
       function addParam(clause, value) {
         params.push(value);
         conditions.push(clause.replace('?', `$${params.length}`));
       }
 
-      // search: title, subject or area contains the term (ILIKE = case-insensitive LIKE)
       if (req.query.search && String(req.query.search).trim()) {
         const term = `%${String(req.query.search).trim()}%`;
         params.push(term);
         const n = params.length;
-        // Title, every subject in the list, and area checked against the same value.
-        // We push only one parameter and reference it three times.
         conditions.push(
           `(tp.title ILIKE $${n}
             OR EXISTS (SELECT 1 FROM unnest(tp.subjects) s WHERE s ILIKE $${n})
@@ -444,7 +340,6 @@ router.get(
 
       const whereClause = conditions.join(' AND ');
 
-      // ── Count total matching rows (for the client's pagination UI) ──
       const countResult = await pool.query(
         `SELECT COUNT(*) AS total
          FROM tuition_posts tp
@@ -453,12 +348,10 @@ router.get(
       );
       const total = parseInt(countResult.rows[0].total, 10);
 
-      // ── Fetch the requested page ──────────────────────────────
-      // OFFSET = (page - 1) * limit rows skipped.
       const offset = (page - 1) * limit;
       params.push(limit, offset);
-      const limitN  = params.length - 1;  // $N for LIMIT
-      const offsetN = params.length;      // $N for OFFSET
+      const limitN  = params.length - 1;
+      const offsetN = params.length;
 
       const { rows } = await pool.query(
         `SELECT
@@ -489,9 +382,6 @@ router.get(
   },
 );
 
-// ── GET /api/posts/:id ────────────────────────────────────────────
-// Returns a single post by UUID.
-// 404 if the post does not exist OR its status is 'removed'.
 // Closed posts are returned — the tutor may have an application on them.
 
 router.get(
@@ -533,20 +423,6 @@ router.get(
   },
 );
 
-// ── POST /api/posts/:id/applications ─────────────────────────────
-// Apply to an open tuition post.
-// Body: { message }
-//
-// Message length: 20–300 characters (trimmed).
-//   The client enforces the same 300-char ceiling in validateApplyMessage(),
-//   so server and client are aligned.
-//
-// Error cases:
-//   400 – message too short or too long
-//   404 – post does not exist or is removed
-//   409 – post is closed  |  already applied (UNIQUE violation caught as PG 23505)
-//   201 – created; body is the new Application with the full post nested
-
 router.post(
   '/posts/:id/applications',
   validateId,
@@ -556,7 +432,6 @@ router.post(
     const postId  = req.params.id;
     const tutorId = req.user.id;              // never trust the body for identity
 
-    // ── Validate message ──────────────────────────────────────────
     const raw = req.body.message;
     if (typeof raw !== 'string' || raw.trim().length === 0) {
       return next(createError(400, 'VALIDATION_ERROR', 'message is required.'));
@@ -570,7 +445,6 @@ router.post(
     }
 
     try {
-      // ── Check the post exists and is open ────────────────────────
       const { rows: postRows } = await pool.query(
         `SELECT
            tp.id,
@@ -603,7 +477,6 @@ router.post(
           'This tuition post is no longer accepting applications.'));
       }
 
-      // ── Insert the application ────────────────────────────────────
       // The UNIQUE(post_id, tutor_id) constraint is the final guard against
       // duplicates even if two requests arrive simultaneously (PG code 23505).
       let appRow;
@@ -620,10 +493,9 @@ router.post(
           return next(createError(409, 'ALREADY_APPLIED',
             'You have already applied to this post.'));
         }
-        throw insertErr;         // unexpected DB error – re-throw to error handler
+        throw insertErr;
       }
 
-      // ── Return 201 with the full Application shape ────────────────
       return res.status(201).json({
         id:         appRow.id,
         postId:     appRow.post_id,
@@ -640,10 +512,6 @@ router.post(
   },
 );
 
-// ── GET /api/applications/mine ────────────────────────────────────
-// List the calling tutor's applications, newest first (created_at DESC, id).
-// Optional ?status=pending|accepted|rejected — anything else is 400.
-
 router.get(
   '/applications/mine',
   requireAuth,
@@ -651,7 +519,6 @@ router.get(
   async (req, res, next) => {
     const VALID_STATUSES = ['pending', 'accepted', 'rejected'];
 
-    // ── Optional status filter ────────────────────────────────────
     let statusFilter = undefined;
     if (req.query.status !== undefined) {
       const s = String(req.query.status);
@@ -663,7 +530,6 @@ router.get(
     }
 
     try {
-      // Build the WHERE clause: always filter by tutor_id; optionally by status
       const params = [req.user.id];
       let statusClause = '';
       if (statusFilter) {
@@ -730,18 +596,10 @@ router.get(
   },
 );
 
-// ── DELETE /api/applications/:id ──────────────────────────────────
-// Withdraw (delete) one of my own pending applications.
-//
 // The DELETE query itself includes the ownership and status check in its
 // WHERE clause.  This means the student who owns the post accepting the
 // application at the exact same moment cannot race: if status is no longer
 // 'pending' by the time our DELETE executes, 0 rows are affected → 409.
-//
-// Error cases:
-//   404 – not found, or belongs to another tutor
-//   409 – found but status is not pending (accepted or rejected)
-//   204 – deleted
 
 router.delete(
   '/applications/:id',
@@ -769,8 +627,6 @@ router.delete(
           'Only pending applications can be withdrawn.'));
       }
 
-      // The WHERE clause repeats the pending guard so a concurrent status
-      // change between the SELECT and this DELETE is never silently lost.
       const { rowCount } = await pool.query(
         `DELETE FROM applications
          WHERE id = $1
@@ -792,12 +648,8 @@ router.delete(
   },
 );
 
-// ══════════════════════════════════════════════════════════════════
-// Verification documents (N1)
-// ══════════════════════════════════════════════════════════════════
-
 const DOC_TYPES     = ['nid', 'student_id', 'certificate'];
-const MAX_DOC_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_DOC_BYTES = 5 * 1024 * 1024;
 
 // multer keeps the upload in memory (req.file.buffer) so we can check its
 // bytes before anything is written to disk. Only one file, at most 5 MB.
@@ -806,7 +658,6 @@ const uploadOneDocument = multer({
   limits: { fileSize: MAX_DOC_BYTES, files: 1, fields: 5 },
 }).single('file');
 
-// Runs multer and turns its errors into our { error, message } format.
 function parseDocumentUpload(req, res, next) {
   uploadOneDocument(req, res, (err) => {
     if (!err) return next();
@@ -821,7 +672,6 @@ function parseDocumentUpload(req, res, next) {
       }
       return next(createError(400, 'VALIDATION_ERROR', `Upload failed: ${err.message}`));
     }
-    // e.g. a broken multipart body
     return next(createError(400, 'VALIDATION_ERROR', 'Could not read the uploaded file.'));
   });
 }
@@ -867,16 +717,6 @@ function formatDocument(row) {
     fileUrl:       `/api/files/${storage.createSignedLink(row.file_path)}`,
   };
 }
-
-// ── POST /api/tutors/me/documents ─────────────────────────────────
-// Upload one verification document (multipart/form-data).
-//   file    – JPG, PNG or PDF, at most 5 MB
-//   docType – nid | student_id | certificate
-//
-// Error cases:
-//   400 – bad docType, missing file, or not a real JPG/PNG/PDF
-//   413 – file larger than 5 MB
-//   201 – created; body is the new document (status "pending")
 
 router.post(
   '/tutors/me/documents',
@@ -931,9 +771,6 @@ router.post(
   },
 );
 
-// ── GET /api/tutors/me/documents ──────────────────────────────────
-// My documents only, newest first (uploaded_at DESC, then id).
-
 router.get(
   '/tutors/me/documents',
   requireAuth,
@@ -954,17 +791,9 @@ router.get(
   },
 );
 
-// ── DELETE /api/tutors/me/documents/:id ───────────────────────────
-// Delete one of my own documents while it is still pending.
-//
 // The ownership and pending checks are inside the DELETE itself, so a
 // moderator approving the document at the same moment cannot race us.
 // If nothing was deleted, a second query tells us why (404 vs 409).
-//
-// Error cases:
-//   404 – not found, or belongs to another tutor
-//   409 – already reviewed (approved or rejected)
-//   204 – deleted
 
 router.delete(
   '/tutors/me/documents/:id',
@@ -997,7 +826,6 @@ router.delete(
           'Only pending documents can be deleted.'));
       }
 
-      // The row is gone; now remove its file (never a shared sample file).
       const filePath = deleted[0].file_path;
       if (!isSampleFile(filePath)) {
         try {
@@ -1015,13 +843,8 @@ router.delete(
   },
 );
 
-// ══════════════════════════════════════════════════════════════════
-// Preferences and recommended tuitions (N2)
-// ══════════════════════════════════════════════════════════════════
-
 const MAX_PREF_SALARY = 10_000_000;   // keeps values well inside NUMERIC(10,2)
 
-/** Map a tutor_preferences row to the client shape (NUMERIC → number). */
 function formatPreferences(row) {
   return {
     subjects:    row.subjects     ?? [],
@@ -1033,13 +856,6 @@ function formatPreferences(row) {
   };
 }
 
-/**
- * Check one string-array field from the body.
- * Returns { value } on success or { error } with a message for the 400.
- *   - must be an array (or missing when optional → [])
- *   - every item a non-empty string after trimming
- *   - no duplicates
- */
 function readStringArray(raw, field, { required }) {
   if (raw === undefined || raw === null) {
     return required
@@ -1066,9 +882,6 @@ function readStringArray(raw, field, { required }) {
   return { value };
 }
 
-// ── GET /api/tutors/me/preferences ────────────────────────────────
-// My saved preferences, or null if I have never saved any.
-
 router.get(
   '/tutors/me/preferences',
   requireAuth,
@@ -1088,15 +901,6 @@ router.get(
   },
 );
 
-// ── PUT /api/tutors/me/preferences ────────────────────────────────
-// Body: { subjects, classLevels?, areas?, minSalary? }
-//   subjects    – at least one
-//   classLevels – optional array
-//   areas       – optional array
-//   minSalary   – optional: null / "" / missing, or a number ≥ 0
-// Inserts the row the first time, updates it after that (ON CONFLICT).
-// 400 – invalid data.  200 – the saved values.
-
 router.put(
   '/tutors/me/preferences',
   requireAuth,
@@ -1111,7 +915,6 @@ router.put(
     const areas       = readStringArray(body.areas,       'areas',       { required: false });
     if (areas.error)       return next(createError(400, 'VALIDATION_ERROR', areas.error));
 
-    // minSalary: empty means "no minimum" (stored as NULL)
     let minSalary = null;
     const rawSalary = body.minSalary;
     if (rawSalary !== undefined && rawSalary !== null && rawSalary !== '') {
@@ -1149,14 +952,6 @@ router.put(
   },
 );
 
-// ── GET /api/tutors/me/recommendations?page=&limit= ───────────────
-// Open posts that match my preferences, best match first.
-//
-// A post is a candidate when:
-//   - it is open
-//   - at least one of its subjects is one of my subjects (required)
-//   - I have NOT applied to it yet (NOT EXISTS)
-//
 // Score (computed in SQL), one point each:
 //   subject       – always 1 (every candidate matches a subject)
 //   class level   – post's class level is in my classLevels
@@ -1164,14 +959,10 @@ router.put(
 //   salary        – post's salary ≥ my minSalary
 // A preference I left empty can never match, and it is not counted in
 // maxScore either, so maxScore = 1 + (number of optional preferences set).
-//
 // Order: score high → low, then newest, then id (stable paging).
-// Response: { items, total, maxScore, hasPreferences }
-//   items[] = normal post + matchScore + matched (e.g. ["subject","area"])
 
 // The FROM / WHERE part is shared by the COUNT query and the page query,
 // so both always agree on which posts count.
-//   $1 = my user id
 const RECOMMENDATION_FROM_WHERE = `
   FROM tuition_posts tp
   JOIN users u            ON u.id = tp.student_id
@@ -1190,7 +981,6 @@ router.get(
   requireAuth,
   requireRole('tutor'),
   async (req, res, next) => {
-    // ── Paging: default 20, max 50 ─────────────────────────────────
     const page  = parseInt(req.query.page  ?? '1',  10);
     const limit = parseInt(req.query.limit ?? '20', 10);
     if (!Number.isFinite(page) || page < 1) {
@@ -1202,7 +992,6 @@ router.get(
     const tutorId = req.user.id;
 
     try {
-      // ── My preferences decide everything else ─────────────────────
       const { rows: prefRows } = await pool.query(
         `SELECT subjects, class_levels, areas, min_salary
          FROM tutor_preferences
@@ -1215,20 +1004,17 @@ router.get(
         return res.json({ items: [], total: 0, maxScore: 0, hasPreferences: false });
       }
 
-      // Subject always counts; the others only if I set them.
       const maxScore = 1
         + (prefs.classLevels.length > 0 ? 1 : 0)
         + (prefs.areas.length       > 0 ? 1 : 0)
         + (prefs.minSalary !== null     ? 1 : 0);
 
-      // ── How many posts match in total (for "Load more") ───────────
       const { rows: countRows } = await pool.query(
         `SELECT COUNT(*) AS total ${RECOMMENDATION_FROM_WHERE}`,
         [tutorId],
       );
       const total = parseInt(countRows[0].total, 10);
 
-      // ── One page, scored and sorted in SQL ────────────────────────
       const { rows } = await pool.query(
         `SELECT
            tp.id, tp.title, tp.subject, tp.subjects, tp.class_level, tp.area, tp.salary,
@@ -1267,10 +1053,6 @@ router.get(
   },
 );
 
-// ══════════════════════════════════════════════════════════════════
-// Accepted notifications
-// ══════════════════════════════════════════════════════════════════
-//
 // When a student accepts my application, the student route only sets
 // applications.status = 'accepted'. Migration 201 added tutor_seen_at:
 //   NULL  → I have not seen this acceptance yet → show a notification
@@ -1278,11 +1060,6 @@ router.get(
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_SEEN_IDS = 50;
-
-// ── GET /api/tutors/me/notifications ──────────────────────────────
-// My accepted applications that I have not seen yet, newest first.
-// Response: { items: [{ applicationId, postId, postTitle, guardianName,
-//                       appliedAt }], count }
 
 router.get(
   '/tutors/me/notifications',
@@ -1323,11 +1100,8 @@ router.get(
   },
 );
 
-// ── PATCH /api/tutors/me/notifications/seen ───────────────────────
-// Body: { ids: [applicationId, ...] }  – the notifications the app showed.
 // Only those ids are marked, so an acceptance that arrives a second later
 // is not hidden before I see it. Only MY accepted applications change.
-// 400 – bad ids.  200 – { marked: <number of rows changed> }
 
 router.patch(
   '/tutors/me/notifications/seen',

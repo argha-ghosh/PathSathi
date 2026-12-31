@@ -1,16 +1,3 @@
-// hooks/useApply.ts
-// Apply / withdraw flow for the post detail screen.
-//
-// existingApplication — my application for this post, or null if I have none.
-// refreshExisting()   — asks the server again (called on every screen focus).
-// apply()             — POST /api/posts/:id/applications; on success the screen
-//                       switches from the Apply form to my application status.
-// withdraw()          — DELETE /api/applications/:id (204); on success
-//                       existingApplication becomes null so I can apply again.
-//
-// Errors are the server's own messages (e.g. 409 "You have already applied
-// to this post.", 400 "Message must be at least 20 characters.").
-
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
     applyToPost,
@@ -86,7 +73,7 @@ export function useApply(postId: string): UseApplyReturn {
     setWithdrawing(true);
     setWithdrawError(null);
     try {
-      await withdrawApplication(existingApplication.id); // 204, no body
+      await withdrawApplication(existingApplication.id);
       if (mountedRef.current) {
         setExistingApplication(null);
         setApplyError(null);
